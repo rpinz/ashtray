@@ -1,0 +1,76 @@
+{
+  "targets": [
+    {
+      "alias": "Cloudflare DNS (ICMP)",
+      "target": "Pings/cloudflare",
+      "loss": {
+        "warning": 5,
+        "critical": 50
+      }
+    },
+    {
+      "alias": "Google DNS (ICMP)",
+      "target": "Pings/google",
+      "loss": {
+        "warning": 5,
+        "critical": 50
+      }
+    },
+    {
+      "alias": "beanops.net (ICMP)",
+      "target": "Pings/beanops",
+      "loss": {
+        "warning": 5,
+        "critical": 50
+      }
+    },
+    {
+      "alias": "hi3.me (ICMP)",
+      "target": "Pings/hi3",
+      "loss": {
+        "warning": 5,
+        "critical": 50
+      }
+    },
+    {
+      "alias": "beanops.net (HTTPS)",
+      "target": "websites/beanops",
+      "loss": {
+        "warning": 5,
+        "critical": 50
+      }
+    },
+    {
+      "alias": "hi3.me (HTTPS)",
+      "target": "websites/hi3",
+      "loss": {
+        "warning": 5,
+        "critical": 50
+      }
+    },
+    {
+      "alias": "Cloudflare DNS query",
+      "target": "DNS/cloudflare_dns",
+      "loss": {
+        "warning": 5,
+        "critical": 50
+      }
+    },
+    {
+      "alias": "Google DNS query",
+      "target": "DNS/google_dns",
+      "loss": {
+        "warning": 5,
+        "critical": 50
+      }
+    },
+    {
+      "alias": "Loopback traceroute",
+      "target": "trace_probe",
+      "loss": {
+        "warning": 5,
+        "critical": 50
+      }
+    }
+  ]
+}

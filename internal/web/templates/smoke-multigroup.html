@@ -1,0 +1,8 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{.Label}} - Ashtray</title><link rel="stylesheet" href="/static/dashboard.css">
+<script src="/static/htmx.min.js" defer></script><script src="/static/dashboard.js" defer></script>{{viewHead}}</head>
+<body><header class="site-header"><div class="header-inner"><h1>{{.Label}}</h1><a class="back-link" href="/">&#8592; All targets</a></div></header>
+<main class="dashboard-workspace has-tree">{{template "target-tree.html" .}}
+<div id="group" class="dashboard-content">{{template "smoke-multigroup-content.html" .}}</div></main>
+<section id="history" aria-live="polite"></section></body></html>

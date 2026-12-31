@@ -1,0 +1,8 @@
+{{if not .Bars}}<p class="empty">No smokestack samples for this target.</p>{{else}}
+<p>{{.Host}}</p><div class="history-axis-caption">Latency (ms)</div>
+<div class="history-plot overview-history-plot">{{template "graph-y-axis" .Axes}}<div class="history-chart">
+<svg viewBox="0 0 300 100" preserveAspectRatio="none" role="img" aria-label="Smokestack latency and loss for {{.Host}}">
+{{template "graph-grid"}}
+{{range .Bars}}<rect class="legacy-smokestack-loss" x="{{.X}}" y="{{.Y}}" width="{{.Width}}" height="2" fill="{{.Color}}"></rect>
+{{$bar := .}}{{range .Layers}}<rect class="legacy-smokestack-layer" x="{{$bar.X}}" y="{{.Y}}" width="{{$bar.Width}}" height="{{.Height}}" fill="#fff" opacity="{{.Opacity}}"></rect>{{end}}{{end}}
+</svg>{{template "graph-time-axis" .Axes}}</div></div><p class="history-axis-caption history-time-caption">Time (UTC)</p>{{end}}

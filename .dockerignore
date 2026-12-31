@@ -1,0 +1,15 @@
+/.git
+/.github
+/ashtray
+/ashtray-go
+/smokeinfo
+/smokeping.conf
+/SmokePing
+/dist
+/coverage*.out
+/*.test
+*.so
+*.prof
+.env
+.env.*
+/.acceptance-container-data-*

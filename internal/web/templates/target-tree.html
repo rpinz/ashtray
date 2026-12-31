@@ -1,0 +1,26 @@
+<details class="sidebar" id="target-navigation" open{{if .RefreshNavigation}} hx-get="/fragments/navigation{{if eq .CurrentPage "live"}}?page=live{{if .CurrentHierarchy}}&amp;hierarchy={{.CurrentHierarchy | urlquery}}{{end}}{{else}}{{if .CurrentHierarchy}}?hierarchy={{.CurrentHierarchy | urlquery}}{{end}}{{end}}" hx-trigger="every 30s" hx-swap="outerHTML"{{end}}>
+  <summary>Navigation and targets</summary>
+  <div class="legacy-sidebar-brand"><a href="/">Ashtray</a><span>SmokePing-style monitoring</span></div>
+  <nav class="primary-nav" aria-label="Dashboard navigation">
+    <a href="/{{if .CurrentHierarchy}}?hierarchy={{.CurrentHierarchy | urlquery}}{{end}}"{{if eq .CurrentPage "overview"}} aria-current="page"{{end}}>Overview</a>
+    <a href="/live{{if .CurrentHierarchy}}?hierarchy={{.CurrentHierarchy | urlquery}}{{end}}"{{if eq .CurrentPage "live"}} aria-current="page"{{end}}>Live</a>
+    {{if .HasSmokeCharts}}<a href="/smoke-charts"{{if eq .CurrentPage "charts"}} aria-current="page"{{end}}>{{if .SmokeChartsMenu}}{{.SmokeChartsMenu}}{{else}}Charts{{end}}</a>{{end}}
+    {{if .HasTimingDiagnostics}}<a href="/diagnostics/timing">Connection timing</a>{{end}}
+    {{if .HasIncidentHistory}}<a href="/incident-traces">Incident traces</a>{{end}}
+    {{if .HasMaintenance}}<a href="/maintenance">Maintenance</a>{{end}}
+    {{if .HasPublicStatus}}<a href="/status">Public status</a>{{end}}
+  </nav>
+<nav class="target-tree" aria-label="Target hierarchy">
+  <span class="section-kicker">Explore</span><h2>Targets</h2>
+  {{if .TargetHierarchies}}<form method="get" action="{{if .CurrentSource}}/group{{else if eq .CurrentPage "live"}}/live{{else}}/{{end}}"><label for="hierarchy">Hierarchy</label><select id="hierarchy" name="hierarchy"><option value="">Targets</option>{{range .TargetHierarchies}}<option value="{{.Name}}"{{if eq .Name $.CurrentHierarchy}} selected{{end}}>{{.Title}}</option>{{end}}</select>{{if .CurrentSource}}<input type="hidden" name="source" value="{{.CurrentSource}}"><input type="hidden" name="group" value="{{.CurrentGroup}}">{{end}}<button type="submit">Show</button></form>{{end}}
+  {{if .TargetTree}}<ul>{{range .TargetTree}}<li style="--target-depth: {{.Depth}}"{{if .Title}} title="{{.Title}}"{{end}}>
+    {{if .Source}}<a{{if .SmokeHistoryHost}} class="modern-target-link"{{end}} href="/group?source={{.Source | urlquery}}&amp;group={{.Group | urlquery}}{{if $.CurrentHierarchy}}&amp;hierarchy={{$.CurrentHierarchy | urlquery}}{{end}}"{{if and (eq .Source $.CurrentSource) (eq .Group $.CurrentGroup)}} aria-current="page"{{end}}>{{.Label}}</a>{{else}}{{.Label}}{{end}}
+    {{if .SmokeHistoryHost}}
+    <a class="legacy-target-link" href="/smoke-history?source={{.Source | urlquery}}&amp;host={{.SmokeHistoryHost | urlquery}}{{if $.CurrentHierarchy}}&amp;hierarchy={{$.CurrentHierarchy | urlquery}}{{end}}&amp;compare=1" hx-get="/smoke-history?source={{.Source | urlquery}}&amp;host={{.SmokeHistoryHost | urlquery}}{{if $.CurrentHierarchy}}&amp;hierarchy={{$.CurrentHierarchy | urlquery}}{{end}}&amp;compare=1" hx-target="#history" hx-swap="innerHTML show:top"{{if and (eq .Source $.CurrentSource) (eq .Group $.CurrentGroup)}} aria-current="page"{{end}}>{{.Label}}</a>
+    <a class="legacy-group-link" href="/group?source={{.Source | urlquery}}&amp;group={{.Group | urlquery}}{{if $.CurrentHierarchy}}&amp;hierarchy={{$.CurrentHierarchy | urlquery}}{{end}}">Live</a>
+    <a class="target-history-link" aria-label="History for {{.Label}}" href="/smoke-history?source={{.Source | urlquery}}&amp;host={{.SmokeHistoryHost | urlquery}}{{if $.CurrentHierarchy}}&amp;hierarchy={{$.CurrentHierarchy | urlquery}}{{end}}" hx-get="/smoke-history?source={{.Source | urlquery}}&amp;host={{.SmokeHistoryHost | urlquery}}{{if $.CurrentHierarchy}}&amp;hierarchy={{$.CurrentHierarchy | urlquery}}{{end}}" hx-target="#history" hx-swap="innerHTML show:top">History</a>
+    {{end}}
+    {{range .RemoteSmokeHistory}} <a href="/group?source={{.Source | urlquery}}&amp;group=targets{{if $.CurrentHierarchy}}&amp;hierarchy={{$.CurrentHierarchy | urlquery}}{{end}}"{{if and (eq .Source $.CurrentSource) (eq $.CurrentGroup "targets")}} aria-current="page"{{end}}{{if .Location}} title="{{.Location}}"{{end}}>{{.Sender}} live</a>{{if .History}} <a data-legacy-history href="/smoke-history?source={{.Source | urlquery}}&amp;host={{.Host | urlquery}}{{if $.CurrentHierarchy}}&amp;hierarchy={{$.CurrentHierarchy | urlquery}}{{end}}" hx-get="/smoke-history?source={{.Source | urlquery}}&amp;host={{.Host | urlquery}}{{if $.CurrentHierarchy}}&amp;hierarchy={{$.CurrentHierarchy | urlquery}}{{end}}" hx-target="#history" hx-swap="innerHTML show:top"{{if .Location}} title="{{.Location}}"{{end}}>{{.Sender}} history</a>{{end}} <span class="sender-sample">{{.Sender}}: {{if .LatestSample}}latest sample <time datetime="{{.LatestSample}}">{{.LatestSample}}</time>{{else}}no sample since startup{{end}}{{if .FreshnessStatus}}; measurement freshness: {{.FreshnessStatus}}{{end}}</span>{{end}}{{if .Remark}}<p class="target-remark">{{.Remark}}</p>{{end}}
+  </li>{{end}}</ul>{{else}}<p class="sidebar-empty">No target hierarchy configured.</p>{{end}}
+</nav>
+</details>

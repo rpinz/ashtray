@@ -1,0 +1,44 @@
+{{if .IsFragment}}<title>{{if .Title}}{{.Title}} - Ashtray{{else}}Ashtray latency{{end}}</title><h1 id="dashboard-title" hx-swap-oob="true">{{if .Title}}{{.Title}}{{else}}Ashtray{{end}}</h1>{{end}}
+<div id="targets-content" class="dashboard-content">
+<div class="content-heading"><div><span class="section-kicker">Network overview</span><h2>Latency &amp; availability</h2><p class="context-description">{{template "context-help" "Probe results and recent performance across your targets."}}</p></div><span class="live-indicator">Auto-refreshing</span></div>
+{{if .Remark}}<p class="target-remark">{{.Remark}}</p>{{end}}
+<div class="group-grid"{{if .IndexColumns}} style="--group-columns: {{.IndexColumns}}"{{end}}>
+{{range .Groups}}
+<article class="group-chart">
+  <h2>{{if and $.HasLayout (not .DisableInspect)}}<a href="/group?source={{.Source | urlquery}}&amp;group={{.Name | urlquery}}{{if .InspectLayout}}&amp;layout={{.InspectLayout | urlquery}}{{end}}{{if $.CurrentHierarchy}}&amp;hierarchy={{$.CurrentHierarchy | urlquery}}{{end}}">{{if .DisplayName}}{{.DisplayName}}{{else}}{{.Source}} / {{.Name}}{{end}}</a>{{else}}{{if .DisplayName}}{{.DisplayName}}{{else}}{{.Source}} / {{.Name}}{{end}}{{end}}</h2>
+  {{if .RefreshID}}<div id="{{.RefreshID}}" hx-preserve><div id="{{.RefreshID}}-content" hx-get="/fragments/targets?page={{$.Page}}{{if $.CurrentHierarchy}}&amp;hierarchy={{$.CurrentHierarchy | urlquery}}{{end}}" hx-trigger="every {{.Refresh}}" hx-select="#{{.RefreshID}}-content > *" hx-swap="innerHTML">{{end}}
+  {{if eq .Kind "dualstack"}}
+  <p>Independently measured IPv4 and IPv6 latency, packet loss, and unknown states.</p>
+  <a href="/smoke-dualstack?source={{.Source | urlquery}}&amp;group={{.Name | urlquery}}{{if $.CurrentHierarchy}}&amp;hierarchy={{$.CurrentHierarchy | urlquery}}{{end}}" hx-get="/smoke-dualstack?source={{.Source | urlquery}}&amp;group={{.Name | urlquery}}{{if $.CurrentHierarchy}}&amp;hierarchy={{$.CurrentHierarchy | urlquery}}{{end}}" hx-target="#history" hx-swap="innerHTML show:top">Compare IPv4 / IPv6 history</a>
+  {{else if eq .Kind "comparison"}}
+  <div id="overview-{{.HistoryID}}" data-overview hx-preserve hx-get="/smoke-multihost?source={{.Source | urlquery}}&amp;group={{.Name | urlquery}}&amp;overview=1" hx-trigger="load, every 30s" hx-swap="innerHTML">
+    <p class="source" data-overview-status role="status">Comparison loads when available.</p>
+    <a href="/smoke-multihost?source={{.Source | urlquery}}&amp;group={{.Name | urlquery}}">Open comparison</a>
+  </div>
+  {{else if eq .Kind "mtr"}}
+  {{template "mtr-chart" .}}
+  {{else}}
+  {{if .HistoryHost}}
+  <div id="overview-{{.HistoryID}}" data-overview hx-preserve hx-get="/fragments/smoke-overview?source={{.Source | urlquery}}&amp;group={{.Name | urlquery}}{{if $.CurrentHierarchy}}&amp;hierarchy={{$.CurrentHierarchy | urlquery}}{{end}}" hx-trigger="load, every 30s" hx-swap="innerHTML">
+    {{template "overview-plot.html" .}}
+  </div>
+  {{else}}{{template "overview-plot.html" .}}{{end}}
+  {{end}}
+  {{if .RefreshID}}</div></div>{{end}}
+</article>
+{{end}}
+</div>
+{{if or .PreviousPage .NextPage}}
+<nav class="pagination" aria-label="Group pages">
+  {{if .PreviousPage}}<a href="/?page={{.PreviousPage}}{{if .CurrentHierarchy}}&amp;hierarchy={{.CurrentHierarchy | urlquery}}{{end}}">Previous groups</a>{{end}}
+  <span>Page {{.Page}}</span>
+  {{if .NextPage}}<a href="/?page={{.NextPage}}{{if .CurrentHierarchy}}&amp;hierarchy={{.CurrentHierarchy | urlquery}}{{end}}">Next groups</a>{{end}}
+</nav>
+{{end}}
+{{if and (not .Groups) (not .TextCards)}}
+{{if .HasLiveSamples}}<p class="empty">No overview graphs available. <a href="/live{{if .CurrentHierarchy}}?hierarchy={{.CurrentHierarchy | urlquery}}{{end}}">View live measurements</a>.</p>{{else}}
+<p class="empty">Waiting for probe results.</p>
+{{end}}
+{{end}}
+{{template "logcards.html" .TextCards}}
+</div>

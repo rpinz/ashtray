@@ -1,0 +1,18 @@
+<section class="history-compare" aria-label="History range comparison"{{if .UnisonTolerance}} data-unison-tolerance="{{.UnisonTolerance}}"{{end}}>
+  <nav class="breadcrumbs" aria-label="History location"><a href="/{{if .Hierarchy}}?hierarchy={{.Hierarchy | urlquery}}{{end}}">Overview</a><span aria-hidden="true">/</span><a href="/group?source={{.Source | urlquery}}&amp;group=targets{{if .Hierarchy}}&amp;hierarchy={{.Hierarchy | urlquery}}{{end}}">Target details</a><span aria-hidden="true">/</span><span aria-current="page">Compare history</span></nav>
+  <div class="history-compare-heading">
+    <div><p class="history-kicker">Latency distribution</p><h2>Compare history: {{.Host}}{{if .Sender}} / {{.Sender}}{{end}}</h2><p class="history-meta">{{.Source}} &middot; {{if .UnisonTolerance}}{{template "context-help" "Shared scale uses loaded charts and may change as more load. Outliers retain independent scales."}}{{else}}{{template "context-help" "Shared scale uses loaded charts and may change as more load."}}{{end}}</p>
+    <label class="history-meta">Latency scale <select data-comparison-scale><option value="independent">Independent</option><option value="shared">Shared</option></select></label></div>
+    <a class="history-range" href="/smoke-history?source={{.Source | urlquery}}&amp;host={{.Host | urlquery}}{{if $.Hierarchy}}&amp;hierarchy={{$.Hierarchy | urlquery}}{{end}}&amp;range={{.Selected | urlquery}}&amp;until={{.Anchor}}" hx-get="/smoke-history?source={{.Source | urlquery}}&amp;host={{.Host | urlquery}}{{if $.Hierarchy}}&amp;hierarchy={{$.Hierarchy | urlquery}}{{end}}&amp;range={{.Selected | urlquery}}&amp;until={{.Anchor}}" hx-target="#history">Single range</a>
+  </div>
+  <div class="history-compare-grid">
+    {{range $index, $range := .Ranges}}
+    <article class="history-compare-slot" hx-get="/smoke-history?source={{$.Source | urlquery}}&amp;host={{$.Host | urlquery}}{{if $.Hierarchy}}&amp;hierarchy={{$.Hierarchy | urlquery}}{{end}}&amp;range={{$range.Range | urlquery}}&amp;embedded=1&amp;index={{$index}}&amp;until={{$.Anchor}}" hx-trigger="intersect once" hx-swap="outerHTML" aria-live="polite">
+      <h3>{{$range.Label}}</h3>
+      <p class="history-meta" data-history-status>Chart loads when visible.</p>
+      <button type="button" class="history-retry" hidden hx-get="/smoke-history?source={{$.Source | urlquery}}&amp;host={{$.Host | urlquery}}{{if $.Hierarchy}}&amp;hierarchy={{$.Hierarchy | urlquery}}{{end}}&amp;range={{$range.Range | urlquery}}&amp;embedded=1&amp;index={{$index}}&amp;until={{$.Anchor}}" hx-target="closest .history-compare-slot" hx-swap="outerHTML">Retry</button>
+      <a href="/smoke-history?source={{$.Source | urlquery}}&amp;host={{$.Host | urlquery}}{{if $.Hierarchy}}&amp;hierarchy={{$.Hierarchy | urlquery}}{{end}}&amp;range={{$range.Range | urlquery}}&amp;until={{$.Anchor}}">Open this range</a>
+    </article>
+    {{end}}
+  </div>
+</section>

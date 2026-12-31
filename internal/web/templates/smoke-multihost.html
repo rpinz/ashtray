@@ -1,0 +1,21 @@
+<article class="history-panel">
+  <p class="source" data-overview-status role="status"></p>
+  <h2>Compare targets: {{.Label}}</h2>
+  {{if .From}}<p class="history-meta">{{.From}} to {{.Until}} (UTC); sample times may differ by archive resolution.</p>{{end}}
+  <nav class="history-ranges" aria-label="Comparison range">
+    {{range .Ranges}}<a class="history-range" href="/smoke-multihost?source={{$.Source | urlquery}}&amp;group={{$.Group | urlquery}}&amp;range={{.Range | urlquery}}&amp;until={{$.Anchor}}{{if $.Nav.CurrentHierarchy}}&amp;hierarchy={{$.Nav.CurrentHierarchy | urlquery}}{{end}}" hx-get="/smoke-multihost?source={{$.Source | urlquery}}&amp;group={{$.Group | urlquery}}&amp;range={{.Range | urlquery}}&amp;until={{$.Anchor}}{{if $.Nav.CurrentHierarchy}}&amp;hierarchy={{$.Nav.CurrentHierarchy | urlquery}}{{end}}" hx-target="#history"{{if eq .Range $.Selected}} aria-current="true"{{end}}>{{.Label}}</a>{{end}}
+  </nav>
+  <div class="smoke-graph-colors{{if .GraphColors.Text}} has-text-color{{end}}{{if .GraphColors.Border}} has-border-color{{end}}{{if .GraphColors.Background}} has-background-color{{end}}{{if .GraphColors.Borderless}} no-graph-borders{{end}}{{if .GraphColors.Transparent}} transparent-graph{{end}}"{{if or .GraphColors.Text .GraphColors.Border .GraphColors.Background}} style="{{if .GraphColors.Text}}--smoke-text: {{.GraphColors.Text}};{{end}}{{if .GraphColors.Border}}--smoke-border: {{.GraphColors.Border}};{{end}}{{if .GraphColors.Background}}--smoke-background: {{.GraphColors.Background}};{{end}}"{{end}}>
+  <div class="history-axis-caption">Median latency (ms)</div>
+  <div class="history-plot overview-history-plot"{{if .Width}} style="grid-template-columns: max-content minmax(0, {{.Width}}px)"{{end}}>{{template "graph-y-axis" .Axes}}<div class="history-chart">
+    <svg viewBox="0 0 300 100" preserveAspectRatio="none"{{if .Height}} style="height: {{.Height}}px"{{end}} role="img" aria-label="Comparison of target median latency">
+      {{template "graph-grid"}}
+      {{range $i, $series := .Series}}<g style="--target-color: {{.Color}}" data-graph-series="{{graphPaletteIndex $i}}">{{range .Bands}}<polygon class="smoke-comparison-band" points="{{.}}"></polygon>{{end}}{{range .BandColumns}}{{$column := .}}{{range .Layers}}<line class="smoke-comparison-band-line" x1="{{$column.X}}" x2="{{$column.X}}" y1="{{.Low}}" y2="{{.High}}"></line>{{end}}{{end}}{{range .Lines}}<polyline points="{{.}}"></polyline>{{end}}{{range .Points}}<circle cx="{{.X}}" cy="{{.Y}}" r="1"><title>{{.Description}}</title></circle>{{end}}</g>{{end}}
+    </svg>
+    {{template "graph-time-axis" .Axes}}
+  </div></div><p class="history-axis-caption history-time-caption">Time (UTC)</p>
+  </div>
+  {{if not .HasData}}<p class="empty">{{if .LimitEmpty}}No median samples within the configured overview limit.{{else}}No median samples available for this interval.{{end}}</p>{{end}}
+  <ul class="chart-legend">{{range $i, $series := .Series}}<li><span style="color: {{.Color}}" data-graph-series="{{graphPaletteIndex $i}}">&#9632;</span> {{.Label}} {{if .Error}}&mdash; {{.Error}}{{else if $.Overview}}&middot; average reply deviation {{.OverviewStatistics.AverageDeviation}} &middot; median / reply deviation {{.OverviewStatistics.MedianDeviationRatio}}{{end}} <a href="/smoke-history?source={{.Source | urlquery}}&amp;host={{.Host | urlquery}}&amp;range={{$.LinkRange | urlquery}}&amp;until={{$.Anchor}}{{if $.Nav.CurrentHierarchy}}&amp;hierarchy={{$.Nav.CurrentHierarchy | urlquery}}{{end}}">History and packet loss</a></li>{{end}}</ul>
+  <p class="history-meta">Missing median intervals are not connected. Individual histories show loss and reply distribution.</p>
+</article>

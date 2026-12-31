@@ -1,0 +1,6 @@
+<article>
+  <h2>{{.Label}}</h2>
+  <p>Compare the median histories of existing targets and senders.</p>
+  <a href="/smoke-multihost?source={{.Source | urlquery}}&amp;group={{.Group | urlquery}}{{if .CurrentHierarchy}}&amp;hierarchy={{.CurrentHierarchy | urlquery}}{{end}}" hx-get="/smoke-multihost?source={{.Source | urlquery}}&amp;group={{.Group | urlquery}}{{if .CurrentHierarchy}}&amp;hierarchy={{.CurrentHierarchy | urlquery}}{{end}}" hx-target="#history" hx-swap="innerHTML show:top">Open comparison</a>
+  <ul>{{range .Members}}<li>{{.Label}}: <a href="/smoke-history?source={{.Source | urlquery}}&amp;host={{.Host | urlquery}}{{if $.CurrentHierarchy}}&amp;hierarchy={{$.CurrentHierarchy | urlquery}}{{end}}" hx-get="/smoke-history?source={{.Source | urlquery}}&amp;host={{.Host | urlquery}}{{if $.CurrentHierarchy}}&amp;hierarchy={{$.CurrentHierarchy | urlquery}}{{end}}" hx-target="#history" hx-swap="innerHTML show:top">History</a></li>{{end}}</ul>
+</article>

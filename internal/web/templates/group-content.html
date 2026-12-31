@@ -1,0 +1,78 @@
+{{if .IsFragment}}<title>{{.Title}} - Ashtray</title><h1 id="dashboard-title" hx-swap-oob="true">{{.Title}}</h1>{{end}}
+<div class="content-heading"><div><span class="section-kicker">Group details</span><h2>Performance overview</h2><p class="context-description">{{template "context-help" "Recent measurements for this group."}}</p></div><span class="live-indicator">Auto-refreshing</span></div>
+{{if .Pending}}
+<article class="pending-target">
+  <span class="section-kicker">Awaiting live data</span>
+  <h2>No live samples yet</h2>
+  <p>No measurements have arrived since startup for {{.Pending.Host}}.</p>
+  {{if .Pending.History}}<a class="history-range" data-legacy-history href="/smoke-history?source={{.Pending.Source | urlquery}}&amp;host={{.Pending.Host | urlquery}}{{if $.CurrentHierarchy}}&amp;hierarchy={{$.CurrentHierarchy | urlquery}}{{end}}" hx-get="/smoke-history?source={{.Pending.Source | urlquery}}&amp;host={{.Pending.Host | urlquery}}{{if $.CurrentHierarchy}}&amp;hierarchy={{$.CurrentHierarchy | urlquery}}{{end}}" hx-target="#history" hx-swap="innerHTML show:top">Open RRD history</a><p class="source">History is available if an RRD file already exists.</p>{{end}}
+  {{if .Pending.Remote}}<h3>Remote sources</h3><div class="pending-remotes">{{range .Pending.Remote}}<div><a href="/group?source={{.Source | urlquery}}&amp;group=targets"{{if .Location}} title="{{.Location}}"{{end}}>{{.Sender}} live</a>{{if .History}} <a data-legacy-history href="/smoke-history?source={{.Source | urlquery}}&amp;host={{.Host | urlquery}}{{if $.CurrentHierarchy}}&amp;hierarchy={{$.CurrentHierarchy | urlquery}}{{end}}" hx-get="/smoke-history?source={{.Source | urlquery}}&amp;host={{.Host | urlquery}}{{if $.CurrentHierarchy}}&amp;hierarchy={{$.CurrentHierarchy | urlquery}}{{end}}" hx-target="#history" hx-swap="innerHTML show:top"{{if .Location}} title="{{.Location}}"{{end}}>{{.Sender}} history</a>{{end}}</div>{{end}}</div>{{end}}
+</article>
+{{else}}
+{{range .Rows}}
+<div class="layout-row" style="--row-height: {{.Height}}vh">
+  {{range .Columns}}
+  <article class="layout-panel" style="--column-width: {{.Width}}"{{if .ID}} id="{{.ID}}" hx-preserve{{end}}>
+    {{if .ID}}<div id="{{.ID}}-content" hx-get="/fragments/group?source={{$.Source | urlquery}}&amp;group={{$.Name | urlquery}}{{if $.LayoutName}}&amp;layout={{$.LayoutName | urlquery}}{{end}}" hx-trigger="every {{.Refresh}}" hx-select="#{{.ID}}-content > *" hx-swap="innerHTML">{{end}}
+    {{if .Name}}<h2>{{.Name}}</h2>{{end}}
+    {{if eq .Kind "multitarget"}}
+    {{if .Chart.Field}}<p class="source">Field: {{.Chart.Field}}</p>{{end}}
+    {{if .Chart.Maximum}}<p class="source">Scale: {{.Chart.Minimum}} &ndash; {{.Chart.Maximum}}</p>{{end}}
+    {{if not .Chart.Series}}<p class="empty">No numeric samples for this group.</p>{{end}}
+    <div class="history-axis-caption">{{.Chart.Axes.Label}}</div><div class="history-plot overview-history-plot">{{template "graph-y-axis" .Chart.Axes}}<div class="history-chart">
+    <svg viewBox="0 0 300 100" preserveAspectRatio="none" role="img" aria-label="{{if .Chart.ContainsMetric}}Values{{else}}Average latency{{end}} for {{$.Source}} / {{$.Name}}">
+      {{template "graph-grid"}}
+      {{range $i, $series := .Chart.Series}}<g{{if .Color}} style="--target-color: {{.Color}}"{{end}} data-graph-series="{{graphPaletteIndex $i}}">{{range .Lines}}<polyline points="{{.}}"></polyline>{{end}}{{range .Points}}<circle class="graph-point" cx="{{.X}}" cy="{{.Y}}" r="4"{{if .Focusable}} tabindex="0"{{end}}><title>{{.Description}}</title></circle>{{end}}</g>{{end}}
+    </svg>
+    {{template "graph-time-axis" .Chart.Axes}}</div></div><p class="history-axis-caption history-time-caption">Time (UTC)</p>
+    <p class="chart-legend">{{range $i, $series := .Chart.Series}}{{if $i}} &middot; {{end}}<span{{if .Color}} style="color: {{.Color}}"{{end}} data-graph-series="{{graphPaletteIndex $i}}">{{.Label}}</span>{{end}}</p>
+    {{else if eq .Kind "mtr"}}
+    {{template "mtr-chart" .Chart}}
+    {{else if eq .Kind "smoke"}}
+    {{if not .Cards}}<p class="empty">No targets for this group.</p>{{end}}
+    <div class="grid">
+      {{range .Cards}}
+      <div>
+        <h2>{{if .Name}}{{.Name}}{{else}}{{.Host}}{{end}}</h2>
+        {{if not .Smoke}}<p class="empty">No individual ping samples available.</p>{{else}}
+        <div class="history-axis-caption">Latency (ms)</div>
+        <div class="history-plot overview-history-plot">{{template "smoke-y-axis" .SmokeSummary}}<div class="history-chart">
+        <svg viewBox="0 0 300 100" preserveAspectRatio="none" role="img" aria-label="Smoke latency distribution for {{.Host}}">
+          {{template "smoke-grid" .SmokeTicks}}
+          {{range .Smoke}}{{$column := .}}{{range .Layers}}<line class="smoke-layer" x1="{{$column.X}}" x2="{{$column.X}}" y1="{{.Low}}" y2="{{.High}}"></line>{{end}}{{if .HasMedian}}<circle class="smoke-median" cx="{{.X}}" cy="{{.Median}}" r="2"></circle>{{end}}{{if .HasLoss}}<rect class="smoke-loss" x="{{.LossX}}" y="92" width="2" height="{{.LossHeight}}"></rect>{{end}}{{end}}
+        </svg>
+        {{template "smoke-time-axis" .SmokeTicks}}</div></div><p class="history-axis-caption history-time-caption">Time (UTC)</p>
+        <p class="source">Median of replies in milliseconds; red indicates packet loss.</p>
+        {{end}}
+        {{$card := .}}{{range .HistoryFields}}<a class="history-range" href="/history?source={{$card.Source | urlquery}}&amp;host={{$card.RawHost | urlquery}}&amp;field={{. | urlquery}}" hx-get="/history?source={{$card.Source | urlquery}}&amp;host={{$card.RawHost | urlquery}}&amp;field={{. | urlquery}}" hx-target="#history" hx-swap="innerHTML show:top">History: {{.}}</a>{{end}}
+        {{if .SmokeHistory}}<a data-legacy-history href="/smoke-history?source={{.Source | urlquery}}&amp;host={{.RawHost | urlquery}}{{if $.CurrentHierarchy}}&amp;hierarchy={{$.CurrentHierarchy | urlquery}}{{end}}" hx-get="/smoke-history?source={{.Source | urlquery}}&amp;host={{.RawHost | urlquery}}{{if $.CurrentHierarchy}}&amp;hierarchy={{$.CurrentHierarchy | urlquery}}{{end}}" hx-target="#history" hx-swap="innerHTML show:top">History: smoke</a>{{end}}
+        {{range .RemoteSmokeHistory}}<a href="/group?source={{.Source | urlquery}}&amp;group=targets"{{if .Location}} title="{{.Location}}"{{end}}>{{.Sender}} live</a>{{if .History}} <a data-legacy-history href="/smoke-history?source={{.Source | urlquery}}&amp;host={{.Host | urlquery}}{{if $.CurrentHierarchy}}&amp;hierarchy={{$.CurrentHierarchy | urlquery}}{{end}}" hx-get="/smoke-history?source={{.Source | urlquery}}&amp;host={{.Host | urlquery}}{{if $.CurrentHierarchy}}&amp;hierarchy={{$.CurrentHierarchy | urlquery}}{{end}}" hx-target="#history" hx-swap="innerHTML show:top"{{if .Location}} title="{{.Location}}"{{end}}>History: {{.Sender}} smoke</a>{{end}}{{end}}
+      </div>
+      {{end}}
+    </div>
+    {{else}}
+    {{if not .Cards}}<p class="empty">No unclaimed targets.</p>{{end}}
+    <div class="grid">
+      {{range $i, $card := .Cards}}
+      <div{{if .Color}} style="--target-color: {{.Color}}"{{end}} data-graph-series="{{graphPaletteIndex $i}}">
+        <h2>{{if .Name}}{{.Name}}{{else}}{{.Host}}{{end}}</h2>
+        <p><strong>{{.Latency}}</strong> {{if .Metric}}{{.Metric}}{{else}}average &middot; {{.Loss}} loss{{end}}</p>
+        <div class="history-axis-caption">{{.Axes.Label}}</div><div class="history-plot overview-history-plot">{{template "graph-y-axis" .Axes}}<div class="history-chart">
+        <svg viewBox="0 0 300 100" preserveAspectRatio="none" role="img" aria-label="{{if .Metric}}{{.Metric}}{{else}}Latency{{end}} history for {{.Host}}">
+          {{template "graph-grid"}}
+          {{range .Whiskers}}<line x1="{{.X}}" x2="{{.X}}" y1="{{.MinY}}" y2="{{.MaxY}}"></line><circle cx="{{.X}}" cy="{{.AvgY}}" r="2"></circle>{{end}}
+          {{range .Lines}}<polyline points="{{.}}"></polyline>{{end}}
+        </svg>
+        {{template "graph-time-axis" .Axes}}</div></div><p class="history-axis-caption history-time-caption">Time (UTC)</p>
+        {{$card := .}}{{range .HistoryFields}}<a class="history-range" href="/history?source={{$card.Source | urlquery}}&amp;host={{$card.RawHost | urlquery}}&amp;field={{. | urlquery}}" hx-get="/history?source={{$card.Source | urlquery}}&amp;host={{$card.RawHost | urlquery}}&amp;field={{. | urlquery}}" hx-target="#history" hx-swap="innerHTML show:top">History: {{.}}</a>{{end}}
+      </div>
+      {{end}}
+    </div>
+    {{end}}
+    {{if .ID}}</div>{{end}}
+  </article>
+  {{end}}
+</div>
+{{end}}
+{{template "logcards.html" .TextCards}}
+{{end}}

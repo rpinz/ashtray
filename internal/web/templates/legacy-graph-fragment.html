@@ -1,0 +1,1 @@
+{{if eq .Type "mtr"}}{{template "mtr-chart" .Chart}}{{else if eq .Type "smokestack"}}{{template "legacy-smokestack.html" .Stack}}{{else}}{{template "overview-plot.html" .Chart}}{{end}}

@@ -1,0 +1,9 @@
+{
+  "pairs": [
+    {
+      "name": "loopback",
+      "ipv4": {"target": "Loopback/IPv4", "sender": "local"},
+      "ipv6": {"target": "Loopback/IPv6", "sender": "local"}
+    }
+  ]
+}

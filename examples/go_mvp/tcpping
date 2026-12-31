@@ -1,0 +1,63 @@
+#!/bin/sh
+
+# Minimal TCPPing-compatible interface for the Go MVP example.
+# It accepts the arguments emitted by internal/smokeping/TCPPingProbe.
+
+count=1
+host=
+port=80
+
+while [ "$#" -gt 0 ]; do
+    case "$1" in
+        -C)
+            shift
+            ;;
+        -x)
+            shift
+            count=${1:-1}
+            shift
+            ;;
+        *)
+            if [ -z "$host" ]; then
+                host=$1
+            else
+                port=$1
+                break
+            fi
+            shift
+            ;;
+    esac
+done
+
+[ -n "$host" ] || exit 2
+case "$count" in *[!0-9]*|'') count=1 ;; esac
+case "$port" in *[!0-9]*|'') port=80 ;; esac
+
+i=1
+values=
+while [ "$i" -le "$count" ]; do
+    start=$(date +%s%N 2>/dev/null) || start=
+    if nc -z -w 1 "$host" "$port" >/dev/null 2>&1; then
+        end=$(date +%s%N 2>/dev/null) || end=
+        if [ -n "$start" ] && [ -n "$end" ]; then
+            elapsed=$(( (end - start) / 1000000 ))
+        else
+            elapsed=1
+        fi
+        [ "$elapsed" -ge 0 ] || elapsed=0
+        if [ -z "$values" ]; then
+            values=$elapsed
+        else
+            values="$values $elapsed"
+        fi
+    else
+        if [ -z "$values" ]; then
+            values="-"
+        else
+            values="$values -"
+        fi
+    fi
+    i=$((i + 1))
+done
+
+printf '%s : %s\n' "$host" "$values"

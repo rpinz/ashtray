@@ -1,0 +1,14 @@
+/ashtray
+/ashtray-go
+/smokeinfo
+/smokeping.conf
+/SmokePing/
+/dist/
+/coverage*.out
+/*.test
+*.so
+*.prof
+.env
+.env.*
+!.env.example
+/.acceptance-container-data-*/

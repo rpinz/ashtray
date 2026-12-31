@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{if .Title}}{{.Title}} - Ashtray{{else}}Ashtray latency{{end}}</title>
+  <link rel="stylesheet" href="/static/dashboard.css">
+  <script src="/static/htmx.min.js" defer></script>
+  <script src="/static/dashboard.js" defer></script>
+{{viewHead}}</head>
+<body>
+  <a class="skip-link" href="#targets">Skip to dashboard</a>
+  <header class="site-header">
+    <div class="header-inner">
+      <div class="brand"><a class="brand-mark" href="/" aria-label="Ashtray dashboard">V</a><div><span class="eyebrow">Ashtray / Network observability</span><h1 id="dashboard-title">{{if .Title}}{{.Title}}{{else}}Ashtray{{end}}</h1><p>Latency dashboard</p></div></div>
+      {{if or .TargetTree .TargetHierarchies}}<div class="search-panel"><form class="search-form" action="/target-search" method="get">{{if .CurrentHierarchy}}<input type="hidden" name="hierarchy" value="{{.CurrentHierarchy}}">{{end}}<label for="filter">Search targets</label><div class="search-controls"><input id="filter" name="filter" type="search" placeholder="Find a target" maxlength="256" hx-get="/target-search" hx-include="closest form" hx-trigger="input changed delay:300ms, search" hx-target="#target-search-results"><button type="submit">Search</button></div></form>
+      <div id="target-search-results" class="search-results" aria-live="polite"></div></div>{{end}}
+    </div>
+  </header>
+  <main class="dashboard-workspace has-tree">
+    {{template "target-tree.html" .}}
+    <div>{{if .StatusSummary}}<div id="status-summary" hx-get="/fragments/status-summary" hx-trigger="every 30s" hx-swap="innerHTML">{{template "status-summary.html" .StatusSummary}}</div>{{end}}
+    <div id="targets" hx-get="/fragments/targets{{if gt .Page 1}}?page={{.Page}}{{if .CurrentHierarchy}}&amp;hierarchy={{.CurrentHierarchy | urlquery}}{{end}}{{else}}{{if .CurrentHierarchy}}?hierarchy={{.CurrentHierarchy | urlquery}}{{end}}{{end}}" hx-trigger="every 3s" hx-swap="innerHTML">
+      {{template "targets.html" .}}
+    </div></div>
+  </main>
+  <section id="history" aria-live="polite"></section>
+</body>
+</html>

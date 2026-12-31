@@ -1,0 +1,8 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Target search - Ashtray</title><link rel="stylesheet" href="/static/dashboard.css"><script src="/static/htmx.min.js" defer></script><script src="/static/dashboard.js" defer></script>{{viewHead}}</head>
+<body><a class="skip-link" href="#search">Skip to search</a><header class="site-header"><div class="header-inner"><div class="brand"><a class="brand-mark" href="/" aria-label="Ashtray dashboard">V</a><div><span class="eyebrow">Ashtray / Network observability</span><h1>Target search</h1><p>Find a monitored target</p></div></div><a class="back-link" href="/">&#8592; Dashboard</a></div></header>
+<div class="dashboard-workspace has-tree page-workspace">{{template "target-tree.html" .Nav}}
+<main id="search" class="dashboard-content"><div class="search-page"><form class="search-form" action="/target-search" method="get">{{if .CurrentHierarchy}}<input type="hidden" name="hierarchy" value="{{.CurrentHierarchy}}">{{end}}<label for="filter">Search targets</label><div class="search-controls"><input id="filter" name="filter" type="search" placeholder="Find a target" value="{{.Query}}" maxlength="256"><button type="submit">Search</button></div></form>
+<div class="search-page-results" aria-live="polite">{{template "target-search-results.html" .}}</div></div></main></div><section id="history" aria-live="polite"></section></body>
+</html>

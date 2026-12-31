@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Connection timing - Ashtray</title><link rel="stylesheet" href="/static/dashboard.css">{{viewHead}}</head>
+<body><header class="site-header"><div class="header-inner"><h1>Connection timing</h1><a class="back-link" href="/">&#8592; Dashboard</a></div></header>
+<main class="dashboard-content">
+<p>One on-demand connection from the dashboard process; this is separate from the probe series.</p>
+<form action="/diagnostics/timing" method="post">
+<input type="hidden" name="token" value="{{.Token}}">
+<label for="target">Configured destination</label>
+<select id="target" name="target">{{range .IDs}}<option value="{{.}}">{{.}}</option>{{end}}</select>
+<button type="submit">Measure</button></form>
+{{with .Result}}<article><h2>{{.ID}}</h2><p>{{.Host}}:{{.Port}}{{if .Address}} &mdash; selected address {{.Address}}{{end}}</p>
+<table><thead><tr><th>Phase</th><th>Status</th><th>Elapsed (ms)</th></tr></thead><tbody>
+<tr><td>DNS</td><td>{{.DNS.Status}}</td><td>{{if .DNS.Timed}}{{printf "%.3f" .DNS.MS}}{{else}}&mdash;{{end}}</td></tr>
+<tr><td>TCP</td><td>{{.TCP.Status}}</td><td>{{if .TCP.Timed}}{{printf "%.3f" .TCP.MS}}{{else}}&mdash;{{end}}</td></tr>
+<tr><td>TLS</td><td>{{.TLS.Status}}</td><td>{{if .TLS.Timed}}{{printf "%.3f" .TLS.MS}}{{else}}&mdash;{{end}}</td></tr>
+</tbody></table>{{if .Error}}<p role="status">{{.Error}}</p>{{end}}</article>{{end}}
+<p>DNS uses the system resolver, which may cache. TCP is application-observed connect time. TLS, when explicitly enabled, validates the certificate and hostname; no HTTP request or STARTTLS is sent. Failed or unattempted phases have no timing. DNS answers must match the configured address allowlist.</p>
+</main></body></html>

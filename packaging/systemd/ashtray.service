@@ -1,0 +1,28 @@
+[Unit]
+Description=Ashtray Go preview
+Documentation=https://github.com/rpinz/ashtray
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=simple
+User=ashtray
+Group=ashtray
+WorkingDirectory=/var/lib/ashtray
+StateDirectory=ashtray
+StateDirectoryMode=0700
+Environment=ASHTRAY_HOME=/var/lib/ashtray
+ExecStart=/usr/local/bin/ashtray --home /var/lib/ashtray start --no-fork
+ExecStartPost=/usr/bin/curl --retry 30 --retry-connrefused --retry-delay 1 --fail --silent --show-error http://127.0.0.1:7021/healthz -o /dev/null
+Restart=on-failure
+RestartSec=5s
+TimeoutStopSec=15s
+KillSignal=SIGTERM
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ProtectHome=true
+ReadWritePaths=/var/lib/ashtray
+
+[Install]
+WantedBy=multi-user.target

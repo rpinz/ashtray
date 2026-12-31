@@ -1,0 +1,32 @@
+{{define "mtr-chart"}}
+{{range .MTR}}
+<section class="mtr-route">
+  <h3>MTR {{.Name}}</h3>
+  {{if ne .Name .Host}}<p class="source">{{.Host}}</p>{{end}}
+  <div class="mtr-axis-captions"><span>Latency (ms)</span><span>Loss (%)</span></div>
+  <div class="history-plot overview-history-plot mtr-plot">
+  <div class="history-y-axis graph-y-axis" aria-label="Latency in milliseconds">{{range .LatencyTicks}}<span title="{{.}}">{{.}}</span>{{end}}</div>
+  <div class="history-chart">
+  <svg viewBox="0 0 300 100" preserveAspectRatio="none" role="img" aria-label="MTR latency and loss for {{.Host}}">
+    <g class="graph-grid" aria-hidden="true">
+      <line x1="0" x2="300" y1="5" y2="5"></line><line x1="0" x2="300" y1="27.5" y2="27.5"></line><line x1="0" x2="300" y1="50" y2="50"></line><line x1="0" x2="300" y1="72.5" y2="72.5"></line><line x1="0" x2="300" y1="95" y2="95"></line>
+      {{range .HopTicks}}<line x1="{{.X}}" x2="{{.X}}" y1="5" y2="95"></line>{{else}}<line x1="0" x2="0" y1="5" y2="95"></line>{{end}}
+    </g>
+    {{range .Hops}}
+    <g style="--mtr-color: {{.Color}}">
+    {{range .Whiskers}}<line class="mtr-latency" x1="{{.X}}" x2="{{.X}}" y1="{{.MinY}}" y2="{{.MaxY}}"></line>{{end}}
+    {{if .HasLoss}}<rect class="mtr-loss" x="{{.LossX}}" y="{{.LossY}}" width="3" height="{{.LossHeight}}"></rect>{{end}}
+    </g>
+    {{end}}
+  </svg>
+  <div class="history-x-axis mtr-hop-axis" aria-label="Hop number">{{range .HopTicks}}<span class="history-time-tick" style="left: {{.Percent}}%">{{.Label}}</span>{{end}}</div>
+  </div>
+  <div class="history-y-axis graph-y-axis mtr-loss-axis" aria-label="Packet loss percent"><span>100</span><span>75</span><span>50</span><span>25</span><span>0</span></div>
+  </div><p class="history-axis-caption history-time-caption">Hop number</p>
+  <p class="table-scroll-hint">Scroll horizontally to see all columns.</p><div class="mtr-table" role="region" aria-label="Route statistics; scroll horizontally for all columns" tabindex="0"><table>
+    <thead><tr><th>Hop</th><th>Average</th><th>Minimum</th><th>Maximum</th><th>Loss</th></tr></thead>
+    <tbody>{{range $i, $hop := .Hops}}<tr><td>{{$hop.Host}}</td><td>{{$hop.Average}}</td><td>{{$hop.Minimum}}</td><td>{{$hop.Maximum}}</td><td>{{$hop.Loss}}</td></tr>{{end}}</tbody>
+  </table></div>
+</section>
+{{else}}<p class="empty">No MTR route samples for this group.</p>{{end}}
+{{end}}

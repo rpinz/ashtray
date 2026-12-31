@@ -1,0 +1,105 @@
+<article class="history-panel{{if .Embedded}} history-panel-embedded{{end}}" data-history-scale="{{.Summary.Scale}}" data-history-floor="{{.Summary.Floor}}" data-history-logarithmic="{{.Logarithmic}}" data-has-latency="{{.Summary.HasLatency}}" data-has-median="{{.Summary.HasMedian}}" data-median-maximum="{{.Summary.MedianMaximum}}">
+  {{if not .Embedded}}<nav class="breadcrumbs" aria-label="History location"><a href="/{{if .Hierarchy}}?hierarchy={{.Hierarchy | urlquery}}{{end}}">Overview</a><span aria-hidden="true">/</span><a href="/group?source={{.Source | urlquery}}&amp;group=targets{{if .Hierarchy}}&amp;hierarchy={{.Hierarchy | urlquery}}{{end}}">Target details</a><span aria-hidden="true">/</span><span aria-current="page">History</span></nav>{{end}}
+  <div class="history-heading">
+    <div>
+      <p class="history-kicker">Latency distribution</p>
+      {{if .Embedded}}<h3>{{.Label}}</h3>{{else}}<h2>History: {{.TargetName}}{{if .Sender}} / {{.Sender}}{{end}}</h2>{{end}}
+      <p class="history-meta">Host: {{.Host}} &middot; Source: {{.Source}} &middot; {{.From}} to {{.Until}} (UTC)</p>
+      {{if .Caption}}<p class="history-meta">Graph time: {{.Caption}} (UTC)</p>{{end}}
+    </div>
+    {{if not .Embedded}}<nav class="history-ranges" aria-label="History range">
+      {{range .Ranges}}<a class="history-range" href="/smoke-history?source={{$.Source | urlquery}}&amp;host={{$.Host | urlquery}}{{if $.Hierarchy}}&amp;hierarchy={{$.Hierarchy | urlquery}}{{end}}&amp;range={{.Range | urlquery}}{{if $.Anchor}}&amp;until={{$.Anchor}}{{end}}" hx-get="/smoke-history?source={{$.Source | urlquery}}&amp;host={{$.Host | urlquery}}{{if $.Hierarchy}}&amp;hierarchy={{$.Hierarchy | urlquery}}{{end}}&amp;range={{.Range | urlquery}}{{if $.Anchor}}&amp;until={{$.Anchor}}{{end}}" hx-target="#history"{{if eq .Range $.Selected}} aria-current="true"{{end}}>{{.Label}}</a>{{end}}
+      {{if gt (len .Ranges) 1}}<a class="history-range history-compare-toggle" href="/smoke-history?source={{.Source | urlquery}}&amp;host={{.Host | urlquery}}{{if $.Hierarchy}}&amp;hierarchy={{$.Hierarchy | urlquery}}{{end}}&amp;range={{.Selected | urlquery}}&amp;compare=1{{if .Anchor}}&amp;until={{.Anchor}}{{end}}" hx-get="/smoke-history?source={{.Source | urlquery}}&amp;host={{.Host | urlquery}}{{if $.Hierarchy}}&amp;hierarchy={{$.Hierarchy | urlquery}}{{end}}&amp;range={{.Selected | urlquery}}&amp;compare=1{{if .Anchor}}&amp;until={{.Anchor}}{{end}}" hx-target="#history">Compare ranges</a>{{end}}
+    </nav>{{end}}
+  </div>
+  {{if not .Embedded}}<nav class="history-ranges" aria-label="History time navigation">
+    {{if .Previous}}<a class="history-range" href="/smoke-history?source={{.Source | urlquery}}&amp;host={{.Host | urlquery}}{{if $.Hierarchy}}&amp;hierarchy={{$.Hierarchy | urlquery}}{{end}}&amp;range={{.Selected | urlquery}}&amp;until={{.Previous}}{{if .Zoom}}&amp;zoom={{.Zoom}}{{end}}" hx-get="/smoke-history?source={{.Source | urlquery}}&amp;host={{.Host | urlquery}}{{if $.Hierarchy}}&amp;hierarchy={{$.Hierarchy | urlquery}}{{end}}&amp;range={{.Selected | urlquery}}&amp;until={{.Previous}}{{if .Zoom}}&amp;zoom={{.Zoom}}{{end}}" hx-target="#history">Previous window</a>{{end}}
+    {{if .Anchored}}<a class="history-range" href="/smoke-history?source={{.Source | urlquery}}&amp;host={{.Host | urlquery}}{{if $.Hierarchy}}&amp;hierarchy={{$.Hierarchy | urlquery}}{{end}}&amp;range={{.Selected | urlquery}}{{if .Next}}&amp;until={{.Next}}{{end}}{{if .Zoom}}&amp;zoom={{.Zoom}}{{end}}" hx-get="/smoke-history?source={{.Source | urlquery}}&amp;host={{.Host | urlquery}}{{if $.Hierarchy}}&amp;hierarchy={{$.Hierarchy | urlquery}}{{end}}&amp;range={{.Selected | urlquery}}{{if .Next}}&amp;until={{.Next}}{{end}}{{if .Zoom}}&amp;zoom={{.Zoom}}{{end}}" hx-target="#history">Next window</a>
+    <a class="history-range" href="/smoke-history?source={{.Source | urlquery}}&amp;host={{.Host | urlquery}}{{if $.Hierarchy}}&amp;hierarchy={{$.Hierarchy | urlquery}}{{end}}&amp;range={{.Selected | urlquery}}{{if .Zoom}}&amp;zoom={{.Zoom}}{{end}}" hx-get="/smoke-history?source={{.Source | urlquery}}&amp;host={{.Host | urlquery}}{{if $.Hierarchy}}&amp;hierarchy={{$.Hierarchy | urlquery}}{{end}}&amp;range={{.Selected | urlquery}}{{if .Zoom}}&amp;zoom={{.Zoom}}{{end}}" hx-target="#history">Latest</a>{{end}}
+    {{if .ZoomIn}}<a class="history-range" href="{{.ZoomIn}}" hx-get="{{.ZoomIn}}" hx-target="#history">Zoom in</a>{{end}}
+    {{if .ZoomOut}}<a class="history-range" href="{{.ZoomOut}}" hx-get="{{.ZoomOut}}" hx-target="#history">Zoom out</a>{{end}}
+  </nav>{{end}}
+  {{if .Zoom}}<p class="history-meta">Zoom window: {{.Zoom}} seconds. Selecting a configured range resets zoom.</p>{{end}}
+  <details class="view-details" open><summary>Statistics and data details</summary>
+  <div class="history-stats">
+    <div class="history-stat"><span class="history-stat-label">Final fetched interval median</span><strong class="history-stat-value">{{if eq .Summary.LatestMedian "—"}}Unknown{{else}}{{.Summary.LatestMedian}}{{end}}</strong></div>
+    <div class="history-stat"><span class="history-stat-label">Final fetched interval packet loss</span><strong class="history-stat-value">{{if eq .Summary.LatestLoss "—"}}Unknown{{else}}{{.Summary.LatestLoss}}{{end}}</strong></div>
+    <div class="history-stat"><span class="history-stat-label">Graph scale{{if .Logarithmic}} (logarithmic){{end}}</span><strong class="history-stat-value"><span data-scale-minimum>{{index .Summary.Axis 4}}</span> &ndash; <span data-scale-maximum>{{index .Summary.Axis 0}}</span> ms</strong></div>
+  </div>
+  {{if .FinalInterval}}<p class="history-meta">Final fetched interval ends at <time datetime="{{.FinalInterval}}">{{.FinalInterval}}</time> (UTC).</p>{{else}}<p class="history-meta">Final fetched interval time unavailable.</p>{{end}}
+  {{template "smoke-interval-statistics" .Summary}}
+  {{if .StatisticsSeparate}}<p class="history-meta">Statistics use separately fetched intervals; graph intervals are consolidated to the configured width.</p>{{end}}
+  {{if .NativeStats}}<p class="table-scroll-hint">Scroll horizontally to see all columns.</p><div class="mtr-table" role="region" aria-label="RRDtool graph statistics; scroll horizontally for all columns" tabindex="0"><table>
+    <caption>RRDtool graph statistics</caption>
+    <thead><tr><th scope="col">Metric</th><th scope="col">Average</th><th scope="col">Minimum</th><th scope="col">Maximum</th><th scope="col">Last</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">Median latency</th><td>{{.NativeStats.Median.Average}}</td><td>{{.NativeStats.Median.Minimum}}</td><td>{{.NativeStats.Median.Maximum}}</td><td>{{.NativeStats.Median.Last}}</td></tr>
+      <tr><th scope="row">Packet loss</th><td>{{.NativeStats.Loss.Average}}</td><td>{{.NativeStats.Loss.Minimum}}</td><td>{{.NativeStats.Loss.Maximum}}</td><td>{{.NativeStats.Loss.Last}}</td></tr>
+    </tbody>
+  </table></div>
+  <p class="history-meta">Fetched median deviation: {{.NativeStats.Deviation}}; graph average / fetched deviation: {{.NativeStats.Ratio}}.</p>{{end}}</details>
+  <div class="smoke-graph-colors{{if .GraphColors.Text}} has-text-color{{end}}{{if .GraphColors.Border}} has-border-color{{end}}{{if .GraphColors.Background}} has-background-color{{end}}{{if .GraphColors.Borderless}} no-graph-borders{{end}}{{if .GraphColors.Transparent}} transparent-graph{{end}}"{{if or .GraphColors.Text .GraphColors.Border .GraphColors.Background}} style="{{if .GraphColors.Text}}--smoke-text: {{.GraphColors.Text}};{{end}}{{if .GraphColors.Border}}--smoke-border: {{.GraphColors.Border}};{{end}}{{if .GraphColors.Background}}--smoke-background: {{.GraphColors.Background}};{{end}}"{{end}}>
+  <div class="history-axis-caption">Latency (ms)</div>
+  <div class="history-plot"{{if .Width}} style="grid-template-columns: max-content minmax(0, {{.Width}}px)"{{end}}>
+    {{template "smoke-y-axis" .Summary}}
+    <div class="history-chart">
+      <svg viewBox="0 0 300 100" preserveAspectRatio="none"{{if .Width}} style="height: {{.Height}}px"{{end}} role="img" aria-label="Historical smoke latency distribution for {{.Host}}. Use left and right arrow keys to inspect intervals." tabindex="0" data-history-inspect{{if .DragZoom}} data-zoom-start="{{.GraphStart}}" data-zoom-end="{{.GraphEnd}}" data-zoom-max-end="{{.MaxEnd}}" data-zoom-base="/smoke-history?source={{.Source | urlquery}}&amp;host={{.Host | urlquery}}&amp;range={{.Selected | urlquery}}{{if .Hierarchy}}&amp;hierarchy={{.Hierarchy | urlquery}}{{end}}"{{end}}>
+        {{range .Columns}}{{if .UptimeBackground}}<rect class="history-uptime-background" style="fill: {{.UptimeBackground}}"{{if $.DefaultUptimeColors}} data-default-shade="{{.UptimeBackground}}"{{else}} data-graph-series="{{.UptimePalette}}"{{end}} x="{{.LossPlotX}}" y="0" width="{{.LossPlotWidth}}" height="100"></rect>{{end}}{{end}}
+        {{range .Columns}}{{if .LossBackground}}<rect class="history-loss-background" style="fill: {{.LossBackground}}"{{if not $.CustomLossColors}} data-default-shade="{{.LossBackground}}"{{else}} data-graph-loss="{{.LossPalette}}"{{end}} x="{{.LossPlotX}}" y="0" width="{{.LossPlotWidth}}" height="100"></rect>{{end}}{{end}}
+        {{if .NoDataColor}}{{range .Columns}}{{if not .HasLoss}}<rect class="history-nodata" style="fill: {{$.NoDataColor}}" x="{{.LossPlotX}}" y="0" width="{{.LossPlotWidth}}" height="100"></rect>{{end}}{{end}}{{end}}
+        {{template "smoke-grid" .TimeTicks}}
+        {{if .LimitScale}}<svg x="0" y="5" width="300" height="85" viewBox="0 5 300 85" overflow="hidden">{{end}}<g data-history-latency>{{range .Columns}}{{$column := .}}{{range .Layers}}<line class="smoke-layer" x1="{{$column.X}}" x2="{{$column.X}}" y1="{{.Low}}" y2="{{.High}}"></line>{{end}}{{end}}
+        {{if .CustomLossColors}}{{range .Summary.MedianLines}}<polyline class="history-median-base" points="{{.}}"></polyline>{{end}}
+        {{range .Columns}}{{if .HasMedian}}<circle class="history-median-base-point" cx="{{.X}}" cy="{{.Median}}" r="0.7"></circle>{{end}}{{end}}
+        {{range .ColoredMedianLines}}<polyline class="history-median-line" style="stroke: {{.Color}}" data-graph-loss="{{.Palette}}" points="{{.Points}}"></polyline>{{end}}
+        {{range .Columns}}{{if and .HasMedian .MedianColor}}<circle class="smoke-median" style="fill: {{.MedianColor}}" data-graph-loss="{{.LossPalette}}" cx="{{.X}}" cy="{{.Median}}" r="0.7"></circle>{{end}}{{end}}
+        {{else}}{{range .Summary.MedianLines}}<polyline class="history-median-line" points="{{.}}"></polyline>{{end}}
+        {{range .Columns}}{{if .HasMedian}}<circle class="smoke-median" cx="{{.X}}" cy="{{.Median}}" r="0.7"></circle>{{end}}{{end}}{{end}}</g>{{if .LimitScale}}</svg>{{end}}
+        <line class="history-cursor" data-history-cursor x1="0" x2="0" y1="5" y2="100" visibility="hidden"></line>
+        {{range .Inspection}}<rect class="history-inspect-hit" x="{{.X}}" y="0" width="{{.Width}}" height="100" data-inspect-point data-index="{{.Index}}" data-x="{{.Center}}" data-description="{{.Description}}"><title>{{.Description}}</title></rect>{{end}}
+        {{if .DragZoom}}<rect class="history-selection" data-history-selection x="0" y="0" width="0" height="100" visibility="hidden"></rect>{{end}}
+      </svg>
+      <div class="history-loss-axis" aria-hidden="true"><span>100%</span><span>0%</span></div>
+      <svg class="history-loss-plot" viewBox="0 0 300 100" preserveAspectRatio="none" role="img" aria-label="Packet loss from 0 to 100 percent for {{.Host}}">
+        {{range .Columns}}{{if .HasLoss}}<rect class="smoke-loss" x="{{.LossPlotX}}" y="{{.LossPlotY}}" width="{{.LossPlotWidth}}" height="{{.LossPlotHeight}}"></rect>{{else}}<rect class="history-loss-missing"{{if $.NoDataColor}} style="fill: {{$.NoDataColor}}"{{end}} x="{{.LossPlotX}}" y="0" width="{{.LossPlotWidth}}" height="100"></rect>{{end}}{{end}}
+        {{template "smoke-loss-grid" .TimeTicks}}
+      </svg>
+      {{template "smoke-time-axis" .TimeTicks}}
+    </div>
+  </div>
+  <p class="history-axis-caption history-time-caption">Time (UTC)</p>
+  </div>
+  <p class="history-meta" data-history-inspection aria-live="polite">Point at the graph or use its arrow keys to inspect an interval.</p>
+  {{if .DragZoom}}<p class="history-meta">Drag across the graph to select a time range. Use the zoom and time navigation links for keyboard access.</p>{{end}}
+  {{if .InspectionSampled}}<p class="history-meta">Inspection samples up to 2,048 intervals across this graph.</p>{{end}}
+  {{if not .Summary.HasLatency}}<p class="history-empty">No latency samples in this interval.</p>{{end}}
+  <div class="history-legend" aria-label="Graph legend">
+    <span class="history-legend-item"><span class="legend-swatch legend-smoke"></span>Reply distribution</span>
+    {{if .CustomLossColors}}{{range .LossColors}}<span class="history-legend-item"><span class="legend-swatch" style="background-color: {{.Median}}" data-graph-loss="{{.Palette}}"></span>Median: {{.Label}}</span>{{end}}{{else}}<span class="history-legend-item"><span class="legend-swatch legend-median"></span>Median latency</span>{{end}}
+    <span class="history-legend-item"><span class="legend-swatch legend-loss"></span>Packet loss</span>
+    <span class="history-legend-item"><span class="legend-swatch legend-missing"{{if .NoDataColor}} style="background-color: {{.NoDataColor}}"{{end}}></span>Unknown loss</span>
+    {{if .UptimeLast}}<span class="history-legend-item">Link up: {{.UptimeLast}} (RRDtool graph LAST)</span>{{end}}
+    {{range .UptimeColors}}<span class="history-legend-item"><span class="legend-swatch" style="background-color: {{.Color}}"{{if $.DefaultUptimeColors}} data-default-shade="{{.Color}}"{{else}} data-graph-series="{{.Palette}}"{{end}}></span>Uptime: {{.Label}}</span>{{end}}
+  </div>
+  <p class="history-meta">{{template "context-help" "Ranked reply averages and median in milliseconds. Loss is shown on a separate percentage scale; missing latency is not connected."}}</p>
+  {{if .LossBackgroundEnabled}}<p class="history-meta">Background shades indicate packet-loss levels.</p>{{end}}
+</article>
+
+{{define "smoke-interval-statistics"}}
+<p class="table-scroll-hint">Scroll horizontally to see all columns.</p>
+<div class="mtr-table" role="region" aria-label="Fetched interval statistics; scroll horizontally for all columns" tabindex="0">
+  <table>
+    <caption>Fetched AVERAGE interval statistics</caption>
+    <thead><tr><th scope="col">Metric</th><th scope="col">Average</th><th scope="col">Minimum interval</th><th scope="col">Maximum interval</th><th scope="col">Final interval</th><th scope="col">Known intervals</th></tr></thead>
+    <tbody>
+      <tr data-history-statistic="median"><th scope="row">Median latency</th><td>{{.AverageMedian}}</td><td>{{.MinimumMedian}}</td><td>{{.MaximumMedian}}</td><td>{{.LatestMedian}}</td><td>{{.MedianIntervals}} / {{.Intervals}}</td></tr>
+      <tr data-history-statistic="loss"><th scope="row">Packet loss</th><td>{{.AverageLoss}}</td><td>{{.MinimumLoss}}</td><td>{{.MaximumLoss}}</td><td>{{.LatestLoss}}</td><td>{{.LossIntervals}} / {{.Intervals}}</td></tr>
+    </tbody>
+  </table>
+</div>
+<div class="history-stats" aria-label="Median interval variability">
+  <div class="history-stat"><span class="history-stat-label">Median standard deviation</span><strong class="history-stat-value">{{.MedianDeviation}}</strong></div>
+  <div class="history-stat"><span class="history-stat-label">Average median / standard deviation</span><strong class="history-stat-value">{{.MedianDeviationRatio}}</strong></div>
+</div>
+<p class="history-meta">{{template "context-help" "Equal-weight fetched intervals; unknown values are excluded separately for median and loss. Interval minima and maxima are not MIN/MAX archive extrema. Standard deviation is population variability of interval medians, not individual replies. Final interval may be unknown. Ratios with zero deviation are undefined."}}</p>
+{{end}}
