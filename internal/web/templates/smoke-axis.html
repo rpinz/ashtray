@@ -1,0 +1,14 @@
+{{define "smoke-y-axis"}}<div class="history-y-axis" aria-label="Latency in milliseconds">
+  <span data-scale-fraction="1">{{index .Axis 0}}</span><span data-scale-fraction="0.75">{{index .Axis 1}}</span><span data-scale-fraction="0.5">{{index .Axis 2}}</span><span data-scale-fraction="0.25">{{index .Axis 3}}</span><span data-scale-fraction="0">{{index .Axis 4}}</span>
+</div>{{end}}
+{{define "smoke-time-axis"}}<div class="history-x-axis" aria-label="Time in UTC">
+  {{range .}}<span class="history-time-tick{{if .First}} is-first{{end}}{{if .Last}} is-last{{end}}" style="left: {{.Percent}}%" title="{{.Timestamp}}"><time datetime="{{.Timestamp}}" aria-label="{{.Timestamp}}">{{.Time}}<br>{{.Date}}</time></span>{{end}}
+</div>{{end}}
+{{define "smoke-grid"}}<g class="history-grid" aria-hidden="true">
+  <line x1="0" x2="300" y1="5" y2="5"></line><line x1="0" x2="300" y1="26.25" y2="26.25"></line><line x1="0" x2="300" y1="47.5" y2="47.5"></line><line x1="0" x2="300" y1="68.75" y2="68.75"></line><line x1="0" x2="300" y1="90" y2="90"></line>
+  {{range .}}<line x1="{{.X}}" x2="{{.X}}" y1="5" y2="90"></line>{{else}}<line x1="75" x2="75" y1="5" y2="90"></line><line x1="150" x2="150" y1="5" y2="90"></line><line x1="225" x2="225" y1="5" y2="90"></line>{{end}}
+</g>{{end}}
+{{define "smoke-loss-grid"}}<g class="graph-grid" aria-hidden="true">
+  <line x1="0" x2="300" y1="0" y2="0"></line><line x1="0" x2="300" y1="25" y2="25"></line><line x1="0" x2="300" y1="50" y2="50"></line><line x1="0" x2="300" y1="75" y2="75"></line><line x1="0" x2="300" y1="100" y2="100"></line>
+  {{range .}}<line x1="{{.X}}" x2="{{.X}}" y1="0" y2="100"></line>{{else}}<line x1="75" x2="75" y1="0" y2="100"></line><line x1="150" x2="150" y1="0" y2="100"></line><line x1="225" x2="225" y1="0" y2="100"></line>{{end}}
+</g>{{end}}

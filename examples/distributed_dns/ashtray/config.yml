@@ -1,0 +1,55 @@
+probes:
+  - name: latency
+    type: std_fping
+    output:
+      - zmq_vodka
+
+    groups:
+      - name: public_dns
+        hosts:
+          - host: 8.8.8.8
+            name: Google
+            color: red
+          - host: 4.2.2.1
+            name: Level(3)
+            color: blue
+          - host: 208.67.222.222
+            name: OpenDNS
+            color: orange
+
+plugins:
+  - name: std_fping
+    type: fping
+    count: 10
+    interval: 3s
+
+  - name: zmq_vodka
+    type: zeromq
+    bind: tcp://127.0.0.1:6021
+
+
+
+logging:
+  version: 1
+  formatters:
+    simple:
+      format: '%(asctime)s - %(name)s - %(levelname)s: %(message)s'
+  handlers:
+    console:
+      class: logging.StreamHandler
+      level: DEBUG
+      formatter: simple
+      stream: ext://sys.stdout
+
+    #file:
+    #  class: logging.FileHandler
+    #  level: DEBUG
+    #  formatter: simple
+    #  filename: /home/dev/sandbox/ashtray/ashtray.log
+
+  loggers:
+    ashtray:
+      level: DEBUG
+      handlers:
+        - console
+        #- file

@@ -1,0 +1,91 @@
+name: Go CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: true
+      - name: Install native test tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y fping rrdtool shellcheck
+      - name: Check formatting and scripts
+        run: |
+          test -z "$(gofmt -l cmd internal pluginapi examples/go_plugin)"
+          shellcheck Ctl/ci/test-go.sh Ctl/ci/test-release-preconditions.sh Ctl/ci/check-release-preconditions.sh Ctl/ci/build-release.sh Ctl/ci/acceptance.sh
+          ./Ctl/ci/test-release-preconditions.sh
+      - name: Test
+        run: ./Ctl/ci/test-go.sh
+      - name: Exercise real loopback fping
+        env:
+          REAL_FPING: /usr/bin/fping
+        run: go test -count=1 ./internal/fping -run '^TestRealSmokeMode$'
+      - name: Vet
+        run: go vet ./...
+      - name: Verify module files are tidy
+        run: go mod tidy -diff
+      - name: Check Go vulnerabilities
+        run: |
+          go install golang.org/x/vuln/cmd/govulncheck@v1.11.0
+          "$(go env GOPATH)/bin/govulncheck" ./...
+      - name: Release build preflight
+        env:
+          VERSION: v0.0.0
+        run: ./Ctl/ci/build-release.sh
+
+  container:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Run Go container lifecycle checks
+        run: ./Ctl/ci/acceptance.sh --go-container
+
+  smokeping-compatibility:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Check out SmokePing oracle fixtures
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: oetiker/SmokePing
+          ref: 54e23d2e48841e1579853dd45d0ed934965ef80a
+          path: SmokePing
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: true
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: '3.12'
+      - name: Install compatibility dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y fping openssh-client rrdtool librrd-dev librrds-perl \
+            dnsutils traceroute libconfig-grammar-perl libdigest-hmac-perl \
+            libnet-dns-perl libwww-perl libpath-tiny-perl libcgi-pm-perl
+          python -m pip install 'pyzmq==27.3.0' 'whisper==1.1.10' 'pid==3.0.4' 'rrdtool==0.1.16'
+      - name: Run additional SmokePing compatibility checks
+        env:
+          PYTHON: python
+        run: ./Ctl/ci/acceptance.sh --native

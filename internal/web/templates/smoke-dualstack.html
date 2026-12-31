@@ -1,0 +1,39 @@
+<article class="history-panel dualstack-history">
+  <h2>IPv4 / IPv6 history: {{.Label}}</h2>
+  <p class="history-meta">Each family is measured and shown independently. Unknown or loss in one family is not filled from the other.</p>
+  <nav class="history-ranges" aria-label="Dual-stack history range">
+    {{range .Ranges}}<a class="history-range" href="/smoke-dualstack?source={{$.Source | urlquery}}&amp;group={{$.Group | urlquery}}&amp;range={{.Range | urlquery}}&amp;until={{$.Anchor}}{{if $.CurrentHierarchy}}&amp;hierarchy={{$.CurrentHierarchy | urlquery}}{{end}}" hx-get="/smoke-dualstack?source={{$.Source | urlquery}}&amp;group={{$.Group | urlquery}}&amp;range={{.Range | urlquery}}&amp;until={{$.Anchor}}{{if $.CurrentHierarchy}}&amp;hierarchy={{$.CurrentHierarchy | urlquery}}{{end}}" hx-target="#history"{{if eq .Range $.Selected}} aria-current="true"{{end}}>{{.Label}}</a>{{end}}
+  </nav>
+  <div class="dualstack-panels">
+    {{range .Panels}}
+    {{$panel := .}}
+    <section class="dualstack-panel" aria-label="{{.Family}} comparison history" data-family="{{.Family}}" data-state="{{.State}}">
+      <header class="dualstack-heading">
+        <div><h3>{{.Family}} &mdash; {{.Label}}</h3>
+          <p class="history-meta">Sender: {{.Sender}} &middot; destination: {{.Address}}</p>
+          <p class="history-meta">Archive: {{.Source}} / {{.Host}}</p>
+        </div>
+        <p class="dualstack-state dualstack-state-{{.StateClass}}"><strong>{{.State}}</strong><br>Latest loss: {{.Loss}}<br>Latest median: {{.LastMedian}} ms</p>
+      </header>
+      {{if .HistoryNotice}}<p class="history-meta">{{.HistoryNotice}}</p>{{end}}
+      {{if .Points}}<p class="history-axis-caption">Median latency (ms), family-specific scale</p>
+      <div class="history-plot overview-history-plot">{{template "graph-y-axis" .LatencyAxes}}<div class="history-chart">
+      <svg class="dualstack-latency" viewBox="0 0 300 100" preserveAspectRatio="none" role="img" aria-label="{{.Family}} median latency history">
+        {{template "graph-grid"}}
+        {{range .MedianLines}}<polyline points="{{.}}"></polyline>{{end}}
+        {{range .Points}}{{if .HasMedian}}<circle cx="{{.X}}" cy="{{.MedianY}}" r="1"><title>{{.Description}}</title></circle>{{end}}{{end}}
+      </svg>
+      {{template "graph-time-axis" .LatencyAxes}}</div></div><p class="history-axis-caption history-time-caption">Time (UTC)</p>
+      <p class="history-axis-caption">Packet loss (0&ndash;100%)</p>
+      <div class="history-plot overview-history-plot"><div class="history-y-axis graph-y-axis dualstack-loss-axis" aria-label="Packet loss percent">{{range .LossAxes.Values}}<span>{{.}}</span>{{end}}</div><div class="history-chart">
+      <svg class="dualstack-loss" viewBox="0 0 300 100" preserveAspectRatio="none" role="img" aria-label="{{.Family}} packet loss history">
+        {{range .Points}}{{if .HasLoss}}<rect x="{{.LossX}}" y="{{.LossY}}" width="{{.LossWidth}}" height="{{.LossHeight}}"><title>{{$panel.Family}} packet loss</title></rect>{{else}}<rect class="dualstack-loss-unknown" x="{{.LossX}}" y="0" width="{{.LossWidth}}" height="100"><title>Unknown packet loss</title></rect>{{end}}{{end}}
+        {{template "smoke-loss-grid" .LossAxes.Times}}
+      </svg>
+      {{template "graph-time-axis" .LossAxes}}</div></div><p class="history-axis-caption history-time-caption">Time (UTC)</p>{{end}}
+      <p class="history-meta"><a href="/smoke-history?source={{.Source | urlquery}}&amp;host={{.Host | urlquery}}&amp;range={{$.Selected | urlquery}}&amp;until={{$.Anchor}}{{if $.CurrentHierarchy}}&amp;hierarchy={{$.CurrentHierarchy | urlquery}}{{end}}">Open {{.Family}} history</a></p>
+    </section>
+    {{end}}
+  </div>
+  <p class="history-meta">No combined health value is calculated. Missing family history remains unknown.</p>
+</article>

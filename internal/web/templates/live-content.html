@@ -1,0 +1,30 @@
+<div class="content-heading"><div><span class="section-kicker">Live measurements</span><h2>Recent samples</h2><p>In-memory data resets when the service restarts.</p></div><span class="live-indicator">Auto-refreshing</span></div>
+{{if .Cards}}
+<div class="grid">
+  {{range $i, $card := .Cards}}
+  <article{{if .Color}} style="--target-color: {{.Color}}"{{end}} data-graph-series="{{graphPaletteIndex $i}}">
+    <h2>{{if .FriendlyName}}{{.FriendlyName}}{{else if .Name}}{{.Name}}{{else}}{{.Host}}{{end}}</h2>
+    {{if or .FriendlyName .Name}}<p class="source">Host: {{.Host}}</p>{{end}}
+    {{if .Sender}}<p class="source">Vantage: {{.Sender}}</p>{{end}}
+    <p class="source">{{if and .FriendlyName .Name}}Target: {{.Name}} &middot; {{end}}Source: {{.Source}}{{if .Groups}} &middot; Groups: {{range $i, $group := .Groups}}{{if $i}}, {{end}}{{$group}}{{end}}{{end}}</p>
+    {{if .Metric}}<p><strong>{{.Latency}}</strong> {{.Metric}}</p>{{else}}<p><strong>{{.Latency}}</strong> average &middot; {{.Loss}} loss</p>{{end}}
+    <div class="history-axis-caption">{{.Axes.Label}}</div><div class="history-plot overview-history-plot">{{template "graph-y-axis" .Axes}}<div class="history-chart">
+    <svg viewBox="0 0 300 100" preserveAspectRatio="none" role="img" aria-label="{{if .Metric}}{{.Metric}}{{else}}Latency{{end}} history for {{.Host}}">
+      {{template "graph-grid"}}
+      {{range .Whiskers}}<line x1="{{.X}}" x2="{{.X}}" y1="{{.MinY}}" y2="{{.MaxY}}"></line><circle cx="{{.X}}" cy="{{.AvgY}}" r="2"></circle>{{end}}
+      {{range .Lines}}<polyline points="{{.}}"></polyline>{{end}}
+    </svg>
+    {{template "graph-time-axis" .Axes}}</div></div><p class="history-axis-caption history-time-caption">Time (UTC)</p>
+    <p class="updated">Updated <time datetime="{{.Updated}}">{{.Updated}}</time></p>
+    {{$card := .}}{{range .HistoryFields}}<a class="history-range" href="/history?source={{$card.Source | urlquery}}&amp;host={{$card.RawHost | urlquery}}&amp;field={{. | urlquery}}" hx-get="/history?source={{$card.Source | urlquery}}&amp;host={{$card.RawHost | urlquery}}&amp;field={{. | urlquery}}" hx-target="#history" hx-swap="innerHTML show:top">History: {{.}}</a>{{end}}
+  </article>
+  {{end}}
+</div>
+{{else}}<p class="empty">No live samples available for this hierarchy.</p>{{end}}
+{{if or .PreviousPage .NextPage}}
+<nav class="pagination" aria-label="Live measurement pages">
+  {{if .PreviousPage}}<a href="/live?page={{.PreviousPage}}{{if .CurrentHierarchy}}&amp;hierarchy={{.CurrentHierarchy | urlquery}}{{end}}">Previous measurements</a>{{end}}
+  <span>Page {{.Page}}</span>
+  {{if .NextPage}}<a href="/live?page={{.NextPage}}{{if .CurrentHierarchy}}&amp;hierarchy={{.CurrentHierarchy | urlquery}}{{end}}">Next measurements</a>{{end}}
+</nav>
+{{end}}

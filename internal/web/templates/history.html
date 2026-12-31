@@ -1,0 +1,13 @@
+<article class="history-card">
+  <h2>History: {{.Host}} / {{.Field}}</h2>
+  <p>{{.Source}} &middot; {{.From}} to {{.Until}} (UTC)</p>
+  <nav aria-label="History time range">
+    {{range $range := .Ranges}}<a class="history-range" href="/history?source={{$.Source | urlquery}}&amp;host={{$.Host | urlquery}}&amp;field={{$.Field | urlquery}}&amp;range={{$range}}" hx-get="/history?source={{$.Source | urlquery}}&amp;host={{$.Host | urlquery}}&amp;field={{$.Field | urlquery}}&amp;range={{$range}}" hx-target="#history"{{if eq $range $.Range}} aria-current="true"{{end}}>{{$range}}</a>{{end}}
+  </nav>
+  <div class="history-axis-caption">{{.Axes.Label}}</div><div class="history-plot overview-history-plot">{{template "graph-y-axis" .Axes}}<div class="history-chart">
+  <svg viewBox="0 0 300 100" preserveAspectRatio="none" role="img" aria-label="Historical {{.Field}} for {{.Host}}">
+    {{template "graph-grid"}}
+    {{range .Lines}}<polyline points="{{.}}"></polyline>{{end}}
+  </svg>
+  {{template "graph-time-axis" .Axes}}</div></div><p class="history-axis-caption history-time-caption">Time (UTC)</p>
+</article>

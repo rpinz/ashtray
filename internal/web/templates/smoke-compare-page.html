@@ -1,0 +1,16 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Compare history - Ashtray</title>
+  <link rel="stylesheet" href="/static/dashboard.css">
+  <script src="/static/htmx.min.js" defer></script>
+  <script src="/static/dashboard.js" defer></script>
+{{viewHead}}</head>
+<body>
+  <header class="site-header"><div class="header-inner"><div class="brand"><a class="brand-mark" href="/" aria-label="Ashtray dashboard">V</a><div><span class="eyebrow">Ashtray / Network observability</span><h1>Compare history</h1></div></div><a class="back-link" href="/group?source={{.Source | urlquery}}&amp;group=targets{{if .Hierarchy}}&amp;hierarchy={{.Hierarchy | urlquery}}{{end}}">&#8592; Target details</a></div></header>
+  <div class="dashboard-workspace has-tree page-workspace">{{template "target-tree.html" .Nav}}
+  <main id="history" class="dashboard-content">{{template "smoke-compare.html" .}}</main></div>
+</body>
+</html>

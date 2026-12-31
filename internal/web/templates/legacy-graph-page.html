@@ -1,0 +1,6 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{.Source}} - Ashtray</title><link rel="stylesheet" href="/static/dashboard.css">
+<script src="/static/htmx.min.js" defer></script>{{viewHead}}</head><body>
+<main{{if .Fit}} class="legacy-graph-fit"{{end}} hx-get="/legacy-graph-view?source={{.Source | urlquery}}&amp;targets={{.Targets | urlquery}}&amp;type={{.Type | urlquery}}&amp;size={{.Size}}{{if .Config}}&amp;config={{.Config | urlquery}}{{end}}{{if .Fit}}&amp;fit=yes{{end}}" hx-trigger="every {{.Refresh}}" hx-swap="innerHTML">
+{{template "legacy-graph-fragment.html" .}}</main></body></html>

@@ -1,0 +1,4 @@
+{{define "graph-y-axis"}}<div class="history-y-axis graph-y-axis" aria-label="{{.Label}}">
+  {{range .Values}}<span title="{{.}}">{{.}}</span>{{end}}
+</div>{{end}}
+{{define "graph-time-axis"}}{{if .Times}}{{template "smoke-time-axis" .Times}}{{else}}<div class="history-x-axis graph-time-notice">{{.TimeNotice}}</div>{{end}}{{end}}

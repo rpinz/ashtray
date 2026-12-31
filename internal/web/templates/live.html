@@ -1,0 +1,8 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Live measurements - Ashtray</title><link rel="stylesheet" href="/static/dashboard.css"><script src="/static/htmx.min.js" defer></script><script src="/static/dashboard.js" defer></script>{{viewHead}}</head>
+<body><a class="skip-link" href="#live">Skip to live measurements</a>
+<header class="site-header"><div class="header-inner"><div class="brand"><a class="brand-mark" href="/" aria-label="Ashtray dashboard">V</a><div><span class="eyebrow">Ashtray / Network observability</span><h1>Live measurements</h1><p>Recent in-memory samples</p></div></div><a class="back-link" href="/{{if .CurrentHierarchy}}?hierarchy={{.CurrentHierarchy | urlquery}}{{end}}">&#8592; Overview</a></div></header>
+<div class="dashboard-workspace has-tree page-workspace">{{template "target-tree.html" .Nav}}
+<main id="live" class="dashboard-content" hx-get="/fragments/live?page={{.Page}}{{if .CurrentHierarchy}}&amp;hierarchy={{.CurrentHierarchy | urlquery}}{{end}}" hx-trigger="every 3s" hx-swap="innerHTML">{{template "live-content.html" .}}</main></div>
+<section id="history" aria-live="polite"></section></body></html>

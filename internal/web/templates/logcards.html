@@ -1,0 +1,14 @@
+{{if .}}
+<div class="grid">
+  {{range .}}
+  <article{{if .Color}} style="--target-color: {{.Color}}"{{end}}>
+    <h2>{{if .Name}}{{.Name}}{{else}}{{.Host}}{{end}}</h2>
+    {{if .Name}}<p class="source">{{.Host}}</p>{{end}}
+    <p class="source">{{.Source}}</p>
+    {{if .Groups}}<p class="source">Groups: {{range $i, $group := .Groups}}{{if $i}}, {{end}}{{$group}}{{end}}</p>{{end}}
+    {{range .Fields}}<p><strong>{{.Name}}</strong>: {{.Value}}</p>{{end}}
+    <p class="updated">Updated <time datetime="{{.Updated}}">{{.Updated}}</time></p>
+  </article>
+  {{end}}
+</div>
+{{end}}

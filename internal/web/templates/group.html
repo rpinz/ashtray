@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{.Title}} - Ashtray</title>
+  <link rel="stylesheet" href="/static/dashboard.css">
+  <script src="/static/htmx.min.js" defer></script>
+  <script src="/static/dashboard.js" defer></script>
+{{viewHead}}</head>
+<body>
+  <a class="skip-link" href="#group">Skip to group details</a>
+  <header class="site-header"><div class="header-inner">
+    <div class="brand"><a class="brand-mark" href="/" aria-label="Ashtray dashboard">V</a><div><span class="eyebrow">Ashtray / Network observability</span><h1 id="dashboard-title">{{.Title}}</h1><p>Group overview</p></div></div>
+    {{if or .TargetTree .TargetHierarchies}}<div class="search-panel"><form class="search-form" action="/target-search" method="get">{{if .CurrentHierarchy}}<input type="hidden" name="hierarchy" value="{{.CurrentHierarchy}}">{{end}}<label for="filter">Search targets</label><div class="search-controls"><input id="filter" name="filter" type="search" placeholder="Find a target" maxlength="256" hx-get="/target-search" hx-include="closest form" hx-trigger="input changed delay:300ms, search" hx-target="#target-search-results"><button type="submit">Search</button></div></form><div id="target-search-results" class="search-results" aria-live="polite"></div></div>{{end}}
+    <a class="back-link" href="/{{if .CurrentHierarchy}}?hierarchy={{.CurrentHierarchy | urlquery}}{{end}}">&#8592; All targets</a>
+  </div></header>
+  <main class="dashboard-workspace has-tree">
+    {{template "target-tree.html" .}}
+    <div id="group" class="dashboard-content" hx-get="/fragments/group?source={{.Source | urlquery}}&amp;group={{.Name | urlquery}}{{if .LayoutName}}&amp;layout={{.LayoutName | urlquery}}{{end}}{{if .CurrentHierarchy}}&amp;hierarchy={{.CurrentHierarchy | urlquery}}{{end}}" hx-trigger="every 3s" hx-swap="innerHTML">
+      {{template "group-content.html" .}}
+    </div>
+  </main>
+  <section id="history" aria-live="polite"></section>
+</body>
+</html>
