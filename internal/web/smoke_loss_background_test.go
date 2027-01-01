@@ -12,6 +12,7 @@ import (
 )
 
 func TestSmokeLossBackgroundAgainstPerl(t *testing.T) {
+	requireSmokePing(t)
 	perl, err := exec.LookPath("perl")
 	if err != nil {
 		t.Skip("Perl unavailable")

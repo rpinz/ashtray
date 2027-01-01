@@ -15,6 +15,7 @@ import (
 )
 
 func TestSmokeCustomLossColorsAgainstPerl(t *testing.T) {
+	requireSmokePing(t)
 	perl := os.Getenv("PERLRRD_PERL")
 	if perl == "" {
 		var err error
