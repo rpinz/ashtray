@@ -1,9 +1,7 @@
 package app
 
 import (
-	"bufio"
 	"context"
-	"encoding/json"
 	"fmt"
 	"io"
 	"net"
@@ -14,11 +12,7 @@ import (
 	"testing"
 	"time"
 
-	gowhisper "github.com/go-graphite/go-whisper"
-	"github.com/go-zeromq/zmq4"
-
 	"github.com/rpinz/ashtray/internal/interval"
-	"github.com/rpinz/ashtray/internal/message"
 )
 
 func TestLoadExample(t *testing.T) {
@@ -46,51 +40,16 @@ func TestLoadExample(t *testing.T) {
 	}
 }
 
-func TestLoadOutputAndPublisherExamples(t *testing.T) {
-	for _, tc := range []struct {
-		path   string
-		output string
-		kind   string
-	}{
-		{"graphite", "graphite_avg", "graphite"},
-		{"rrdtool", "rrd_avg", "rrd"},
-		{"whisper", "whisper_avg", "whisper"},
-		{"distributed_dns/ashtray", "zmq_vodka", "zeromq"},
-		{"distributed_shared_graph/ashtray-1", "zmq_vodka", "zeromq"},
-		{"distributed_shared_graph/ashtray-2", "zmq_vodka", "zeromq"},
-	} {
-		t.Run(tc.path, func(t *testing.T) {
-			cfg, err := LoadConfig("../../examples/" + tc.path)
-			if err != nil {
-				t.Fatal(err)
-			}
-			if len(cfg.Probes) != 1 || len(cfg.ProbeOutputs[cfg.Probes[0].Name]) != 1 || cfg.ProbeOutputs[cfg.Probes[0].Name][0] != tc.output {
-				t.Fatalf("unexpected probe routing: %#v", cfg.ProbeOutputs)
-			}
-			for _, warning := range cfg.Warnings {
-				if strings.Contains(warning, `option "protocole"`) {
-					t.Fatalf("obsolete Graphite option: %s", warning)
-				}
-			}
-			switch tc.kind {
-			case "graphite":
-				if _, ok := cfg.Graphite[tc.output]; !ok {
-					t.Fatal("missing Graphite output")
-				}
-			case "rrd":
-				if _, ok := cfg.RRD[tc.output]; !ok {
-					t.Fatal("missing RRD output")
-				}
-			case "whisper":
-				if _, ok := cfg.Whisper[tc.output]; !ok {
-					t.Fatal("missing Whisper output")
-				}
-			case "zeromq":
-				if _, ok := cfg.ZeroMQ[tc.output]; !ok {
-					t.Fatal("missing ZeroMQ output")
-				}
-			}
-		})
+func TestLoadRRDExample(t *testing.T) {
+	cfg, err := LoadConfig("../../examples/rrdtool")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(cfg.Probes) != 1 || len(cfg.ProbeOutputs[cfg.Probes[0].Name]) != 1 || cfg.ProbeOutputs[cfg.Probes[0].Name][0] != "rrd_avg" {
+		t.Fatalf("unexpected probe routing: %#v", cfg.ProbeOutputs)
+	}
+	if _, ok := cfg.RRD["rrd_avg"]; !ok {
+		t.Fatal("missing RRD output")
 	}
 }
 
@@ -253,132 +212,6 @@ plugins:
 	}
 }
 
-func TestForegroundZeroMQ(t *testing.T) {
-	dir := t.TempDir()
-	command := filepath.Join(dir, "fping")
-	if err := os.WriteFile(command, []byte("#!/bin/sh\nprintf 'example.com : 5 10 15\\n' >&2\n"), 0700); err != nil {
-		t.Fatal(err)
-	}
-	reservation, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatal(err)
-	}
-	endpoint := "tcp://" + reservation.Addr().String()
-	if err := reservation.Close(); err != nil {
-		t.Fatal(err)
-	}
-	config := fmt.Sprintf(`probes:
-  - name: latency
-    type: std_fping
-    output: [remote]
-    groups:
-      - name: dns
-        hosts: [example.com]
-plugins:
-  - name: std_fping
-    type: fping
-    command: %q
-    interval: 100ms
-  - name: remote
-    type: zeromq
-    bind: %q
-`, command, endpoint)
-	if err := os.WriteFile(filepath.Join(dir, "config.yml"), []byte(config), 0600); err != nil {
-		t.Fatal(err)
-	}
-	cfg, err := LoadConfig(dir)
-	if err != nil {
-		t.Fatal(err)
-	}
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-	done := make(chan error, 1)
-	go func() { done <- Run(ctx, nil, cfg) }()
-	defer func() {
-		cancel()
-		if err := <-done; err != nil {
-			t.Errorf("run: %v", err)
-		}
-	}()
-	subscriber := zmq4.NewSub(ctx)
-	defer subscriber.Close()
-	if err := subscriber.SetOption(zmq4.OptionSubscribe, ""); err != nil {
-		t.Fatal(err)
-	}
-	if err := subscriber.Dial(endpoint); err != nil {
-		t.Fatal(err)
-	}
-	frame, err := subscriber.Recv()
-	if err != nil {
-		t.Fatal(err)
-	}
-	var msg message.Message
-	if err := json.Unmarshal(frame.Bytes(), &msg); err != nil || msg.Source != "latency" || len(msg.Data) != 1 {
-		t.Fatalf("unexpected message: %#v: %v", msg, err)
-	}
-}
-
-func TestForegroundCommandZeroMQ(t *testing.T) {
-	dir := t.TempDir()
-	command := filepath.Join(dir, "command")
-	if err := os.WriteFile(command, []byte("#!/bin/sh\nprintf 'host: %s\\nvalue: 42\\n' \"$1\"\n"), 0700); err != nil {
-		t.Fatal(err)
-	}
-	reservation, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatal(err)
-	}
-	endpoint := "tcp://" + reservation.Addr().String()
-	if err := reservation.Close(); err != nil {
-		t.Fatal(err)
-	}
-	config := fmt.Sprintf(`probes:
-  - name: custom
-    type: command
-    command: '%s {host}'
-    interval: 100ms
-    output: [remote]
-    groups:
-      - name: targets
-        hosts: [example.com]
-plugins:
-  - name: remote
-    type: zeromq
-    bind: %q
-`, command, endpoint)
-	if err := os.WriteFile(filepath.Join(dir, "config.yml"), []byte(config), 0600); err != nil {
-		t.Fatal(err)
-	}
-	cfg, err := LoadConfig(dir)
-	if err != nil {
-		t.Fatal(err)
-	}
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-	done := make(chan error, 1)
-	go func() { done <- Run(ctx, nil, cfg) }()
-	defer func() {
-		cancel()
-		if err := <-done; err != nil {
-			t.Errorf("run: %v", err)
-		}
-	}()
-	subscriber := zmq4.NewSub(ctx)
-	defer subscriber.Close()
-	if err := subscriber.SetOption(zmq4.OptionSubscribe, ""); err != nil {
-		t.Fatal(err)
-	}
-	if err := subscriber.Dial(endpoint); err != nil {
-		t.Fatal(err)
-	}
-	frame, err := subscriber.Recv()
-	if err != nil {
-		t.Fatal(err)
-	}
-	var msg message.Message
-	if err := json.Unmarshal(frame.Bytes(), &msg); err != nil || msg.Type != "command" || msg.Source != "custom" || len(msg.Data) != 1 || msg.Data[0]["value"] != 42.0 {
-		t.Fatalf("unexpected command message: %#v: %v", msg, err)
-	}
-}
-
 func TestForegroundCommandPrometheus(t *testing.T) {
 	dir := t.TempDir()
 	command := filepath.Join(dir, "command")
@@ -445,66 +278,6 @@ plugins:
 	}
 }
 
-func TestForegroundGraphite(t *testing.T) {
-	dir := t.TempDir()
-	command := filepath.Join(dir, "fping")
-	if err := os.WriteFile(command, []byte("#!/bin/sh\nprintf '8.8.8.8 : 10 - 20\\n' >&2\n"), 0700); err != nil {
-		t.Fatal(err)
-	}
-	carbon, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer carbon.Close()
-	config := fmt.Sprintf(`probes:
-  - name: latency
-    type: std_fping
-    output: [graphite_avg]
-    groups:
-      - name: dns
-        hosts: [8.8.8.8]
-plugins:
-  - name: std_fping
-    type: fping
-    command: %q
-    interval: 1s
-  - name: graphite_avg
-    type: graphite
-    graphite_host: 127.0.0.1
-    port: %d
-    filename: "{source}-{host}-{field}"
-    field: avg
-`, command, carbon.Addr().(*net.TCPAddr).Port)
-	if err := os.WriteFile(filepath.Join(dir, "config.yml"), []byte(config), 0600); err != nil {
-		t.Fatal(err)
-	}
-	cfg, err := LoadConfig(dir)
-	if err != nil {
-		t.Fatal(err)
-	}
-	ctx, cancel := context.WithCancel(context.Background())
-	done := make(chan error, 1)
-	go func() { done <- Run(ctx, nil, cfg) }()
-	defer func() {
-		cancel()
-		if err := <-done; err != nil {
-			t.Errorf("run: %v", err)
-		}
-	}()
-	if err := carbon.(*net.TCPListener).SetDeadline(time.Now().Add(5 * time.Second)); err != nil {
-		t.Fatal(err)
-	}
-	conn, err := carbon.Accept()
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer conn.Close()
-	line, err := bufio.NewReader(conn).ReadString('\n')
-	if err != nil || !strings.HasPrefix(line, "ashtray.latency.8_8_8_8.avg 15 ") {
-		t.Fatalf("unexpected Carbon message %q: %v", line, err)
-	}
-}
-
 func TestForegroundRRD(t *testing.T) {
 	dir := t.TempDir()
 	fping := filepath.Join(dir, "fping")
@@ -512,10 +285,7 @@ func TestForegroundRRD(t *testing.T) {
 	if err := os.WriteFile(fping, []byte("#!/bin/sh\nprintf 'example.com : 5 10 15\\n' >&2\n"), 0700); err != nil {
 		t.Fatal(err)
 	}
-	script := "#!/bin/sh\ncase \"$1\" in\ncreate) : > \"$2\" ;;\nupdate) printf '%s\\n' \"$3\" >> \"$2.updates\" ;;\nfetch) printf 'latency\\n\\n100: 1.5\\n110: 2.5\\n' ;;\nesac\n"
-	if err := os.WriteFile(rrdtool, []byte(script), 0700); err != nil {
-		t.Fatal(err)
-	}
+	writeTestRRDTool(t, rrdtool)
 	config := fmt.Sprintf(`probes:
   - name: latency
     type: std_fping
@@ -558,17 +328,7 @@ plugins:
 			t.Errorf("run: %v", err)
 		}
 	}()
-	deadline := time.Now().Add(5 * time.Second)
-	for {
-		data, err := os.ReadFile(filepath.Join(dir, "latency-example.com-avg.rrd.updates"))
-		if err == nil && strings.Contains(string(data), ":10.0000") {
-			break
-		}
-		if time.Now().After(deadline) {
-			t.Fatalf("RRD update was not written: %v", err)
-		}
-		time.Sleep(10 * time.Millisecond)
-	}
+	waitForRRDUpdate(t, filepath.Join(dir, "latency-example.com-avg.rrd"), "10.0000")
 	client := &http.Client{Timeout: time.Second}
 	resp, err := client.Get("http://" + listener.Addr().String() + "/history?source=latency&host=example.com&field=avg")
 	if err != nil {
@@ -739,69 +499,6 @@ plugins:
 		}
 		if time.Now().After(deadline) {
 			t.Fatalf("dashboard did not serve string log record: %v", err)
-		}
-		time.Sleep(10 * time.Millisecond)
-	}
-}
-
-func TestForegroundWhisper(t *testing.T) {
-	dir := t.TempDir()
-	command := filepath.Join(dir, "fping")
-	if err := os.WriteFile(command, []byte("#!/bin/sh\nprintf 'example.com : 5 10 15\\n' >&2\n"), 0700); err != nil {
-		t.Fatal(err)
-	}
-	config := fmt.Sprintf(`probes:
-  - name: latency
-    type: std_fping
-    output: [whisper_avg]
-    groups:
-      - name: dns
-        hosts: [example.com]
-plugins:
-  - name: std_fping
-    type: fping
-    command: %q
-    interval: 1s
-  - name: whisper_avg
-    type: whisper
-    filename: "{source}-{host}-{field}.wsp"
-    field: avg
-    retention: ["1s:1d"]
-`, command)
-	if err := os.WriteFile(filepath.Join(dir, "config.yml"), []byte(config), 0600); err != nil {
-		t.Fatal(err)
-	}
-	cfg, err := LoadConfig(dir)
-	if err != nil {
-		t.Fatal(err)
-	}
-	ctx, cancel := context.WithCancel(context.Background())
-	done := make(chan error, 1)
-	go func() { done <- Run(ctx, nil, cfg) }()
-	defer func() {
-		cancel()
-		if err := <-done; err != nil {
-			t.Errorf("run: %v", err)
-		}
-	}()
-	deadline := time.Now().Add(5 * time.Second)
-	filename := filepath.Join(dir, "latency-example.com-avg.wsp")
-	for {
-		db, err := gowhisper.Open(filename)
-		if err == nil {
-			now := time.Now().Unix()
-			series, fetchErr := db.Fetch(int(now-5), int(now+1))
-			_ = db.Close()
-			if fetchErr == nil {
-				for _, value := range series.Values() {
-					if value == 10 {
-						return
-					}
-				}
-			}
-		}
-		if time.Now().After(deadline) {
-			t.Fatalf("Whisper value was not written: %v", err)
 		}
 		time.Sleep(10 * time.Millisecond)
 	}

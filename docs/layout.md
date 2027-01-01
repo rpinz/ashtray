@@ -81,7 +81,7 @@ warnings are logged; options merely warned about remain unsupported.
 
 Native standalone SmokePing has a separate, restricted
 [restart-and-rollback reload](smokeping-compatibility.md#native-standalone-reload).
-Sender/receiver, auto-configuration, and standalone `serve` do not support
+Sender/receiver modes and auto-configuration do not support
 `SIGHUP` main-configuration reload; they log a warning and require a restart.
 Their existing automatic layout-file or sender refresh behavior is separate.
 Quiet logging may suppress reload messages.

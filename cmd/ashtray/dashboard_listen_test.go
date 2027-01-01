@@ -12,7 +12,6 @@ func TestDashboardListenArguments(t *testing.T) {
 		{"--dashboard-listen"},
 		{"--dashboard-listen="},
 		{"--dashboard-listen", "not-an-address", "start"},
-		{"--dashboard-listen", "127.0.0.1:7021", "serve"},
 		{"--dashboard-listen", "127.0.0.1:7021", "stop"},
 		{"--smokeping-config", "unused", "--dashboard-listen", "127.0.0.1:7021", "--check"},
 		{"--smokeping-config", "unused", "--dashboard-listen", "not-an-address", "start"},

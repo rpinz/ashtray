@@ -14,7 +14,7 @@ the transfer helper copies files but does not rename them.
 
 Inventory every configured state root before stopping services. A snapshot of
 the Ashtray home includes files beneath that directory, including its
-configuration, Whisper `.wsp` files stored there, SmokePing receiver journals
+configuration, SmokePing receiver journals
 (`ashtray-smokeping-master-*.journal`), sender spool
 (`ashtray-smokeping-slave.spool`), and durable alert state under
 `ashtray-smokeping-alerts/`. Preserve `ashtray-local-maintenance/`,
@@ -23,8 +23,8 @@ configuration, Whisper `.wsp` files stored there, SmokePing receiver journals
 their checkpoint and lock files whenever present. Coordinated sender and
 receiver state must remain paired with their original schedules, identities,
 credentials, sender spool, receiver journal, and data. Snapshot each additional configured root
-separately, such as a sender cache, SmokePing `datadir`, raw-log directory, or Whisper
-directory outside the home. A journal's pending batch must remain paired with
+separately, such as a sender cache, SmokePing `datadir`, or raw-log directory
+outside the home. A journal's pending batch must remain paired with
 the RRD/raw-log files it names. Also back up any credentials or external
 configuration required to reconnect to remote outputs using the site's
 approved secret-handling process.
@@ -107,7 +107,7 @@ within those private state directories. Review the restored tree's ownership and
 starting anything. Set host ownership to the container's runtime UID/GID (1000
 in the preview image), keep alert/journal state owner-private, and mount every
 required state root at the path expected by the tested configuration. Do not
-mount two Ashtray instances against the same writable journal, RRD, Whisper, or
+mount two Ashtray instances against the same writable journal, RRD, or
 raw-log root.
 
 ### Rolling back an opt-in Perl sender export
@@ -177,7 +177,7 @@ before restarting, and retain the original backup for rollback.
    review the capability-by-capability retained-contract ledger in
    [`parity.md`](parity.md) and resolve every release gate separately.
 4. Validate configuration, file ownership/modes, receiver-journal replay,
-   alert-state compatibility, RRD/Whisper history, and raw-log continuity in a
+   alert-state compatibility, RRD history, and raw-log continuity in a
    disposable environment. Compare dashboard/history and probe outputs over a
    soak period long enough to cover the configured intervals and retention
    rollups.

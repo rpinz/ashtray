@@ -79,7 +79,7 @@ func TestSmokeDualStackConfiguredDisplayNameThroughHistory(t *testing.T) {
 	dashboard.ConfigureTargets(cfg.Targets)
 	dashboard.ConfigureGroupPlots(cfg.GroupPlots)
 	dashboard.ConfigureTargetTree(cfg.TargetTree)
-	configureHistory(dashboard, cfg, nil, nil, stores, remote)
+	configureHistory(dashboard, cfg, nil, stores, remote)
 	if err := dashboard.ConfigureSmokeDualStackComparisons(comparisons); err != nil {
 		t.Fatalf("configured display_name blocked actual sender identity: %v", err)
 	}

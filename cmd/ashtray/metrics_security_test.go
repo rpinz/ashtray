@@ -23,11 +23,11 @@ func TestMetricsSecurityArguments(t *testing.T) {
 		{"--metrics-listen="},
 		{"--metrics-listen", "not-an-address", "start"},
 		{"--metrics-listen", ":9099", "start"},
-		{"--metrics-listen", "127.0.0.1:9099", "serve"},
+		{"--metrics-listen", "127.0.0.1:9099", "stop"},
 		{"--metrics-auth-file"},
 		{"--metrics-tls-cert", "cert", "start"},
 		{"--metrics-tls-key", "key", "start"},
-		{"--metrics-auth-file", "auth", "serve"},
+		{"--metrics-auth-file", "auth", "stop"},
 	} {
 		if err := run(args); err == nil || !strings.Contains(strings.ToLower(err.Error()), "metrics") {
 			t.Errorf("arguments %q: expected metrics error, got %v", args, err)

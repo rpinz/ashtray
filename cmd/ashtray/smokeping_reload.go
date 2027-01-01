@@ -35,8 +35,7 @@ func smokeReloadScope(cfg app.Config) error {
 		len(cfg.SmokeRemoteAlerts) != 0 || len(cfg.SmokeRawLogs) != 0 ||
 		len(cfg.SmokeRemoteRawLogs) != 0 || len(cfg.SmokeCertificateWatches) != 0 ||
 		cfg.SmokeSenderSilenceAlert != nil || len(cfg.Prometheus) != 0 || cfg.MetricsListen != "" ||
-		len(cfg.CustomOutputs) != 0 || len(cfg.CustomProbes) != 0 ||
-		len(cfg.Graphite) != 0 || len(cfg.ZeroMQ) != 0 || len(cfg.RRD) != 0 || len(cfg.Whisper) != 0 {
+		len(cfg.CustomOutputs) != 0 || len(cfg.CustomProbes) != 0 || len(cfg.RRD) != 0 {
 		return errors.New("reload requires standalone native SmokePing without distributed, alert, SendEmail, rawlog, dynamic, custom or extra output features")
 	}
 	return nil

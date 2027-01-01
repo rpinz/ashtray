@@ -23,8 +23,8 @@ func ashtrayReloadScope(cfg app.Config) error {
 		}
 	}
 	if cfg.DashboardOutput == "" || cfg.Layout != nil || len(cfg.Probes) == 0 ||
-		len(cfg.Prometheus) != 0 || cfg.MetricsListen != "" || len(cfg.Graphite) != 0 || len(cfg.ZeroMQ) != 0 ||
-		len(cfg.RRD) != 0 || len(cfg.SmokeRRD) != 0 || len(cfg.Whisper) != 0 ||
+		len(cfg.Prometheus) != 0 || cfg.MetricsListen != "" ||
+		len(cfg.RRD) != 0 || len(cfg.SmokeRRD) != 0 ||
 		len(cfg.CustomOutputs) != 0 || len(cfg.CustomProbes) != 0 ||
 		len(cfg.MTRProbes) != 0 || len(cfg.CommandProbes) != 0 || len(cfg.LogProbes) != 0 ||
 		len(cfg.SmokeTargets) != 0 || cfg.SmokeMaster != nil || cfg.SmokeSlave != nil ||

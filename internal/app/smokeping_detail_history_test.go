@@ -85,7 +85,7 @@ host = localhost
 	dashboard, _ := web.NewDashboard(10)
 	dashboard.ConfigureTargets(cfg.Targets)
 	dashboard.ConfigureGroupPlots(cfg.GroupPlots)
-	configureHistory(dashboard, cfg, nil, nil, stores, nil)
+	configureHistory(dashboard, cfg, nil, stores, nil)
 	query := url.Values{"source": {cfg.Probes[0].Name}, "host": {"localhost"}}
 	timestamps := regexp.MustCompile(`(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ) to (\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ)`)
 	overview := httptest.NewRecorder()

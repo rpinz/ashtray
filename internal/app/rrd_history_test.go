@@ -2,7 +2,6 @@ package app
 
 import (
 	"context"
-	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -19,11 +18,8 @@ import (
 
 func TestRRDHistoryDashboard(t *testing.T) {
 	dir := t.TempDir()
-	command, calls := filepath.Join(dir, "rrdtool"), filepath.Join(dir, "calls")
-	script := fmt.Sprintf("#!/bin/sh\nprintf '%%s\\n' \"$*\" > %q\nprintf 'latency\\n\\n100: 1.5\\n110: -nan\\n120: 2.5\\n'\n", calls)
-	if err := os.WriteFile(command, []byte(script), 0700); err != nil {
-		t.Fatal(err)
-	}
+	command := filepath.Join(dir, "rrdtool")
+	writeTestRRDTool(t, command)
 	rcfg := rrd.Config{
 		BaseDir: dir, Command: command, Filename: "{host}-{field}.rrd", Field: "avg", Step: 10,
 		DataSources: []string{"DS:latency:GAUGE:20:0:U"}, Archives: []string{"RRA:AVERAGE:0.5:1:1000"},
@@ -36,7 +32,7 @@ func TestRRDHistoryDashboard(t *testing.T) {
 	configureHistory(dashboard, Config{
 		Probes: []fping.Probe{{Name: "latency"}}, ProbeOutputs: map[string][]string{"latency": {"rrd"}},
 		RRD: map[string]rrd.Config{"rrd": rcfg},
-	}, nil, map[string]*rrd.Output{"rrd": output}, nil, nil)
+	}, map[string]*rrd.Output{"rrd": output}, nil, nil)
 	if err := dashboard.Emit(message.Message{Type: "fping", Source: "latency", TS: 42, Data: []map[string]any{
 		{"host": "example.com", "avg": 2.0, "min": 1.0, "max": 3.0, "loss": 0.0},
 	}}); err != nil {
@@ -53,7 +49,7 @@ func TestRRDHistoryDashboard(t *testing.T) {
 	if r.Code != http.StatusOK || strings.Count(r.Body.String(), "<polyline") != 2 {
 		t.Fatalf("unexpected RRD history: %d %s", r.Code, r.Body)
 	}
-	args, err := os.ReadFile(calls)
+	args, err := os.ReadFile(filepath.Join(dir, "example.com-avg.rrd.fetch"))
 	if err != nil || !strings.Contains(string(args), "fetch "+filepath.Join(dir, "example.com-avg.rrd")+" AVERAGE --start ") {
 		t.Fatalf("unexpected RRD fetch arguments %q: %v", args, err)
 	}
@@ -63,7 +59,7 @@ func TestRRDHistoryDashboard(t *testing.T) {
 	configureHistory(other, Config{
 		Probes: []fping.Probe{{Name: "latency"}}, ProbeOutputs: map[string][]string{"latency": {"rrd"}},
 		RRD: map[string]rrd.Config{"rrd": rcfg},
-	}, nil, map[string]*rrd.Output{"rrd": output}, nil, nil)
+	}, map[string]*rrd.Output{"rrd": output}, nil, nil)
 	if err := other.Emit(message.Message{Type: "fping", Source: "latency", TS: 42, Data: []map[string]any{
 		{"host": "example.com", "avg": 2.0, "min": 1.0, "max": 3.0, "loss": 0.0},
 	}}); err != nil {

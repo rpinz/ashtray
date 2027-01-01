@@ -581,7 +581,7 @@ updates. Unknown intervals remain unknown rather than becoming zero.
 
 Never alter step or ping count in place. Preserve the old archive and create a
 new schema under a new path; aggregation/rank/loss conversion is not guessed.
-Stopped-writer backup/restore covers RRD/Whisper files, raw logs, durable
+Stopped-writer backup/restore covers RRD files, raw logs, durable
 receiver journals and alert state. Restore to the same absolute root to retain
 pending journal/rawlog identity; changed contracts correctly block replay.
 `internal/app/smokeping_migration_test.go` rehearses actual persisted files,

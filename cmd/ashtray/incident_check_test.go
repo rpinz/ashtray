@@ -123,12 +123,8 @@ host = does-not-resolve.invalid
 func TestIncidentEnvironmentRejectsUnsupportedModesBeforeNetwork(t *testing.T) {
 	t.Setenv("ASHTRAY_INCIDENT_TRACE_CONFIG", "/not/read")
 	t.Setenv("ASHTRAY_INCIDENT_TRACE_VANTAGE", "edge1")
-	for _, args := range [][]string{
-		{"--smokeping-config", "unused", "--master-url", "https://invalid.invalid", "--slave-name", "edge", "--shared-secret", "unused", "--auto-config", "start"},
-		{"--home", "unused", "serve"},
-	} {
-		if err := run(args); err == nil || !strings.Contains(err.Error(), "incident diagnostics require") {
-			t.Fatalf("unsupported mode: %v", err)
-		}
+	args := []string{"--smokeping-config", "unused", "--master-url", "https://invalid.invalid", "--slave-name", "edge", "--shared-secret", "unused", "--auto-config", "start"}
+	if err := run(args); err == nil || !strings.Contains(err.Error(), "incident diagnostics require") {
+		t.Fatalf("unsupported mode: %v", err)
 	}
 }

@@ -25,8 +25,6 @@ import (
 	"github.com/rpinz/ashtray/internal/smokeping"
 	"github.com/rpinz/ashtray/internal/timeseries"
 	"github.com/rpinz/ashtray/internal/web"
-	"github.com/rpinz/ashtray/internal/whisper"
-	"github.com/rpinz/ashtray/internal/zeromq"
 	"github.com/rpinz/ashtray/pluginapi"
 )
 
@@ -219,7 +217,6 @@ func RunReadyManagedReload(ctx context.Context, listener net.Listener, cfg Confi
 	emitters := make(map[string]func(message.Message) error)
 	readiness := newReadinessTracker()
 	checks := make(map[string]componentReadiness)
-	whisperOutputs := make(map[string]*whisper.Output)
 	rrdOutputs := make(map[string]*rrd.Output)
 	smokeOutputs := make(map[string]*rrd.SmokeOutput)
 	remoteSmokeOutputs := make(map[string]remoteSmokeOutput)
@@ -274,14 +271,6 @@ func RunReadyManagedReload(ctx context.Context, listener net.Listener, cfg Confi
 		}
 		customOutputs = append(customOutputs, output)
 		emitters[name] = output.Emit
-	}
-	for name, wcfg := range cfg.Whisper {
-		output, err := whisper.New(wcfg)
-		if err != nil {
-			return fmt.Errorf("whisper %q: %w", name, err)
-		}
-		emitters[name] = output.Emit
-		whisperOutputs[name] = output
 	}
 	for name, rcfg := range cfg.RRD {
 		output, err := rrd.New(ctx, rcfg)
@@ -540,25 +529,6 @@ func RunReadyManagedReload(ctx context.Context, listener net.Listener, cfg Confi
 		}
 		endpoints = append(endpoints, endpoint{&http.Server{Handler: master, ReadHeaderTimeout: 10 * time.Second, ReadTimeout: 60 * time.Second}, masterListener})
 	}
-	var sockets []*zeromq.Output
-	defer func() {
-		for _, socket := range sockets {
-			if err := socket.Close(); err != nil {
-				result = errors.Join(result, fmt.Errorf("zeromq shutdown: %w", err))
-			}
-		}
-	}()
-	for name, zcfg := range cfg.ZeroMQ {
-		output, err := zeromq.New(ctx, zcfg)
-		if err != nil {
-			return fmt.Errorf("zeromq %q: %w", name, err)
-		}
-		sockets = append(sockets, output)
-		emitters[name] = output.Emit
-	}
-	for name, output := range cfg.Graphite {
-		emitters[name] = output.Emit
-	}
 	if cfg.DashboardOutput != "" {
 		if listener == nil {
 			return errors.New("dashboard listener is required")
@@ -588,7 +558,7 @@ func RunReadyManagedReload(ctx context.Context, listener net.Listener, cfg Confi
 			})
 		}
 		dashboard.ConfigureOperationalPages(diagnostics != nil, maintenance != nil)
-		configureHistory(dashboard, cfg, whisperOutputs, rrdOutputs, smokeOutputs, remoteSmokeOutputs)
+		configureHistory(dashboard, cfg, rrdOutputs, smokeOutputs, remoteSmokeOutputs)
 		dashboard.ConfigureSmokeChartHeading(cfg.SmokeChartsMenu, cfg.SmokeChartsTitle)
 		if err := dashboard.ConfigureSmokeCharts(cfg.SmokeCharts); err != nil {
 			return fmt.Errorf("native charts: %w", err)
@@ -764,15 +734,11 @@ func RunReadyManagedReload(ctx context.Context, listener net.Listener, cfg Confi
 			}
 		}
 	}
-	zmqConnect := make(map[string]bool, len(cfg.ZeroMQ))
-	for name, output := range cfg.ZeroMQ {
-		zmqConnect[name] = output.Connect != ""
-	}
 	activeRoutes := make(map[string][]string, len(runners))
 	for _, runner := range runners {
 		activeRoutes[runner.name] = cfg.ProbeOutputs[runner.name]
 	}
-	readiness.configure(activeRoutes, checks, configuredReceiverReadiness(zmqConnect, slave != nil))
+	readiness.configure(activeRoutes, checks, configuredReceiverReadiness(slave != nil))
 	errs := make(chan error, len(runners)+len(endpoints)+len(certificateAlertByPath)+2)
 	var wg sync.WaitGroup
 	if diagnostics != nil {

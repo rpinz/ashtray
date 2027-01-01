@@ -15,10 +15,7 @@ paths before running them: some configurations contact public hosts.
 - `go_dualstack/`: paired IPv4/IPv6 history; see
   [dual-stack comparison](dual-stack-comparison.md).
 - `go_plugin/`: a Go probe and output plugin; see [development](dev.md).
-- `graphite/`, `rrdtool/` and `whisper/`: Ashtray-format output configurations
-  for the corresponding Go outputs.
-- `distributed_dns/` and `distributed_shared_graph/`: ZeroMQ and legacy web
-  configurations; see [Ashtray compatibility](ashtray-compatibility.md).
+- `rrdtool/`: Ashtray YAML that writes average latency to one RRD per host.
 
 For supported distributed modes and their trust boundaries, consult the
 [SmokePing distributed contracts](smokeping-compatibility.md#distributed-contracts)

@@ -53,8 +53,7 @@ Output errors continue to be returned to the probe runner: the first failing
 output stops fan-out to later outputs, preserving existing behavior. If the
 runtime remains active and that same route is called again successfully, its
 status recovers; readiness does not retry outputs itself. Receiver delivery is
-explicitly `unknown` for ZeroMQ PUB and the SmokePing sender: PUB send
-completion is not a receiver acknowledgment, and SmokePing sender output
+explicitly `unknown` for the SmokePing sender: output
 success can mean the sample was durably spooled for retry. Receiver `unknown`
 is not a claim of receiver health. These statuses are operational hints, not
 external monitoring or data-integrity evidence. A sender-only run has no
@@ -160,7 +159,7 @@ docker run --rm --mount type=bind,src=/srv/ashtray-data,dst=/ashtray/data \
 ```
 
 Remove `.write-check` after validating host ownership. Adapt the mount path to
-the configured `datadir`, Whisper base directory, and any other persistent
+the configured `datadir` and any other persistent
 roots; the image's `/ashtray` home contains its default configuration.
 
 Run a staged lifecycle check with a disposable data volume: wait for the
@@ -178,6 +177,8 @@ dependency vulnerabilities, real loopback fping, release packaging and the
 local container lifecycle. Tests requiring an absent SmokePing tree skip
 themselves; mixed Go tests retain their Go checks. CI checks out the pinned
 upstream SmokePing revision and runs the native compatibility oracles.
+The separate `legacy-interop` job checks RRD and PID locks
+against Python clients. Neither the Go service nor `--native` requires Python.
 Legacy baseline and container comparisons are not tested.
 
 The release tag must point to a commit on main with a successful latest push CI
@@ -194,7 +195,7 @@ options it requires native Perl/RRD oracles and the full Go race/vet suites;
 the SmokePing fixture tree and additional native dependencies must be supplied.
 The native acceptance gate also requires
 `TestSmokePingStoppedStateMigration` with real RRDtool and its same-root
-backup/restore, journal retry, raw-log, alert, Whisper, and RRD checks.
+backup/restore, journal retry, raw-log, alert, and RRD checks.
 Browser and container suites are opt-in and fail if their required tools are
 missing:
 
@@ -271,8 +272,8 @@ suite's required test is skipped, the runner fails rather than treating it as
 accepted.
 
 The runner accepts isolated dependency paths without modifying system
-installations. For interpreter and package setup, see the optional
-compatibility job in `.github/workflows/tests.yml`. Set `REAL_FPING`,
+installations. For interpreter and package setup, see the
+`smokeping-compatibility` job in `.github/workflows/tests.yml`. Set `REAL_FPING`,
 `REAL_RRDTOOL`, `TRACEROUTE`, `PERL_GRAMMAR_LIB`,
 `PERL_HMAC_LIB`, `PERL_DNS_LIB`, `PERL_IRTT_LIB`, `RRDS_PERL_LIB`, and `RRDTOOL_LIB_DIR` to the
 matching fixture paths when needed. The runner validates these dependencies

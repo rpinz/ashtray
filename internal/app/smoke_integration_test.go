@@ -1,7 +1,6 @@
 package app
 
 import (
-	"bufio"
 	"context"
 	"fmt"
 	"io"
@@ -20,11 +19,8 @@ func TestSmokeMedianRuntime(t *testing.T) {
 	if err := os.WriteFile(command, []byte("#!/bin/sh\nprintf 'example.com : 1 4 2 13 -\\n' >&2\nexit 1\n"), 0700); err != nil {
 		t.Fatal(err)
 	}
-	carbon, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer carbon.Close()
+	rrdtool := filepath.Join(dir, "rrdtool")
+	writeTestRRDTool(t, rrdtool)
 	layout := filepath.Join(dir, "layouts.yml")
 	if err := os.WriteFile(layout, []byte(`layouts:
   detail:
@@ -48,11 +44,13 @@ func TestSmokeMedianRuntime(t *testing.T) {
       - {name: hosts, hosts: [example.com], default_graph: median}
 plugins:
   - name: median
-    type: graphite
-    graphite_host: 127.0.0.1
-    port: %d
-    filename: "{source}-{host}-{field}"
+    type: rrd
+    command: %q
+    filename: "{source}-{host}-{field}.rrd"
     field: median
+    step: 1
+    data_sources: ["DS:latency:GAUGE:2:0:U"]
+    archives: ["RRA:AVERAGE:0.5:1:1000"]
   - name: vodka
     type: vodka
     apps:
@@ -61,7 +59,7 @@ plugins:
         graphs:
           median: {type: multitarget, plot_y: median}
           smoke: {type: smoke, id_field: host}
-`, command, carbon.Addr().(*net.TCPAddr).Port, layout)
+`, command, rrdtool, layout)
 	if err := os.WriteFile(filepath.Join(dir, "config.yml"), []byte(config), 0600); err != nil {
 		t.Fatal(err)
 	}
@@ -82,21 +80,7 @@ plugins:
 			t.Errorf("run: %v", err)
 		}
 	}()
-	if err := carbon.(*net.TCPListener).SetDeadline(time.Now().Add(5 * time.Second)); err != nil {
-		t.Fatal(err)
-	}
-	conn, err := carbon.Accept()
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := conn.SetReadDeadline(time.Now().Add(time.Second)); err != nil {
-		t.Fatal(err)
-	}
-	line, err := bufio.NewReader(conn).ReadString('\n')
-	conn.Close()
-	if err != nil || !strings.HasPrefix(line, "ashtray.latency.example_com.median 4 ") {
-		t.Fatalf("unexpected Carbon message %q: %v", line, err)
-	}
+	waitForRRDUpdate(t, filepath.Join(dir, "latency-example.com-median.rrd"), "4.0000")
 	client := &http.Client{Timeout: time.Second}
 	index, err := client.Get("http://" + listener.Addr().String() + "/fragments/targets")
 	if err != nil {

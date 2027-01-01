@@ -136,9 +136,6 @@ func localOutputKinds(cfg Config, name string) int {
 	if _, ok := cfg.CustomOutputs[name]; ok {
 		count++
 	}
-	if _, ok := cfg.Whisper[name]; ok {
-		count++
-	}
 	if _, ok := cfg.RRD[name]; ok {
 		count++
 	}
@@ -146,12 +143,6 @@ func localOutputKinds(cfg Config, name string) int {
 		count++
 	}
 	if _, ok := cfg.SmokeRawLogs[name]; ok {
-		count++
-	}
-	if _, ok := cfg.Graphite[name]; ok {
-		count++
-	}
-	if _, ok := cfg.ZeroMQ[name]; ok {
 		count++
 	}
 	if _, ok := cfg.Prometheus[name]; ok {

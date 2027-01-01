@@ -147,8 +147,8 @@ host = unused.example
 	}
 }
 
-func TestSmokePingServeRejected(t *testing.T) {
-	if err := run([]string{"--smokeping-config", "smokeping.conf", "serve"}); err == nil || !strings.Contains(err.Error(), "cannot be used with serve") {
+func TestServeRejected(t *testing.T) {
+	if err := run([]string{"serve"}); err == nil || !strings.Contains(err.Error(), "unsupported argument") {
 		t.Fatalf("expected serve rejection, got %v", err)
 	}
 }

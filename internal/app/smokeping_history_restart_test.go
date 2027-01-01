@@ -62,7 +62,7 @@ func TestNativeHistoryBeforeFirstSample(t *testing.T) {
 		SmokeDetailNoDataColor:    &[3]byte{0xf0, 0xe1, 0xd2},
 		SmokeDetailLossBackground: true,
 		SmokeDetailLogarithmic:    true,
-	}, nil, nil, map[string]*rrd.SmokeOutput{"rrd": output}, nil)
+	}, nil, map[string]*rrd.SmokeOutput{"rrd": output}, nil)
 
 	group := httptest.NewRecorder()
 	dashboard.Handler().ServeHTTP(group, httptest.NewRequest(http.MethodGet, "/group?source=p&group=targets", nil))

@@ -59,7 +59,7 @@ func TestSmokeOverviewWidthUsesRealRRD(t *testing.T) {
 		SmokeRRD:           map[string]rrd.SmokeConfig{"rrd": rcfg},
 		SmokeTargets:       map[string]smokeping.SlaveTarget{"p": {Path: "host", Host: "h", Pings: 3}},
 		SmokeOverviewRange: "1000s", SmokeOverviewWidth: 20, SmokeOverviewHeight: 80,
-	}, nil, nil, map[string]*rrd.SmokeOutput{"rrd": output}, nil)
+	}, nil, map[string]*rrd.SmokeOutput{"rrd": output}, nil)
 	response := httptest.NewRecorder()
 	dashboard.Handler().ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/fragments/smoke-overview?source=p&group=targets", nil))
 	body := response.Body.String()

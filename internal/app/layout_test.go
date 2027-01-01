@@ -75,34 +75,6 @@ func TestCustomLayoutExample(t *testing.T) {
 	}
 }
 
-func TestDistributedCustomLayout(t *testing.T) {
-	layoutPath, err := filepath.Abs("../../examples/custom_layout/layouts.yaml")
-	if err != nil {
-		t.Fatal(err)
-	}
-	dir := t.TempDir()
-	config := fmt.Sprintf(`data:
-  - type: fping
-    handlers: [{type: store, container: list, limit: 5}]
-apps:
-  graphsrv:
-    layout_config_file: %q
-    graphs:
-      multitarget: {type: multitarget, id_field: host, plot_y: avg, format_y: ms}
-      smokestack: {type: smokestack, id_field: host, plot_y: avg}
-plugins:
-  - {name: receiver, type: zeromq_probe, data: fping, bind: "tcp://127.0.0.1:6021"}
-  - {name: http, type: flask}
-`, layoutPath)
-	if err := os.WriteFile(filepath.Join(dir, "config.yml"), []byte(config), 0600); err != nil {
-		t.Fatal(err)
-	}
-	cfg, err := LoadDashboardConfig(dir)
-	if err != nil || cfg.Layout == nil || cfg.layoutReload == nil || len(cfg.Layout.Rows) != 3 {
-		t.Fatalf("distributed layout: %#v, %v", cfg.Layout, err)
-	}
-}
-
 func TestLayoutReloadAndRecovery(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, "layouts.yml")
@@ -134,7 +106,7 @@ func TestLayoutReloadAndRecovery(t *testing.T) {
 	}
 	dashboard, _ := web.NewDashboard(5)
 	dashboard.ConfigureLayout(layout)
-	handler := layoutHandler(dashboard, newLayoutReloader(apps))
+	handler := (&layoutController{dashboard: dashboard, reloader: newLayoutReloader(apps)}).handler()
 	check := func(target string, status int, contains string) {
 		t.Helper()
 		response := httptest.NewRecorder()
@@ -252,55 +224,6 @@ func TestCustomLayoutGraphPresentations(t *testing.T) {
 		if response.Code != http.StatusOK || !strings.Contains(response.Body.String(), want) {
 			t.Errorf("missing %q: %d %s", want, response.Code, response.Body)
 		}
-	}
-}
-
-func TestDistributedDefaultGraphField(t *testing.T) {
-	dir := t.TempDir()
-	config := `data:
-  - type: logparse
-    handlers: [{type: store, limit: 5}]
-apps:
-  graphsrv:
-    groups:
-      logs:
-        config: {default_graph: throughput}
-        service: {/tmp/log: {}}
-    graphs:
-      throughput: {type: multitarget, plot_y: bps, id_field: path}
-plugins:
-  - {name: receiver, type: zeromq_probe, data: logparse, data_id: logs, bind: "tcp://127.0.0.1:6021"}
-  - {name: http, type: flask}
-`
-	if err := os.WriteFile(filepath.Join(dir, "config.yml"), []byte(config), 0600); err != nil {
-		t.Fatal(err)
-	}
-
-	cfg, err := LoadDashboardConfig(dir)
-	if err != nil || len(cfg.GroupPlots) != 1 || cfg.GroupPlots[0].Source != "logs" ||
-		cfg.GroupPlots[0].Name != "service" || cfg.GroupPlots[0].Field != "bps" {
-		t.Fatalf("unexpected distributed graph config: %#v, %v", cfg.GroupPlots, err)
-	}
-}
-
-func TestDifferentDashboardHistoryLimits(t *testing.T) {
-	dir := t.TempDir()
-	config := `data:
-  - type: fping
-    handlers: [{type: store, limit: 3}]
-  - type: logparse
-    handlers: [{type: store, limit: 7}]
-plugins:
-  - {name: ping, type: zeromq_probe, data: fping, bind: "tcp://127.0.0.1:6021"}
-  - {name: log, type: zeromq_probe, data: logparse, bind: "tcp://127.0.0.1:6022"}
-  - {name: http, type: flask}
-`
-	if err := os.WriteFile(filepath.Join(dir, "config.yml"), []byte(config), 0600); err != nil {
-		t.Fatal(err)
-	}
-	cfg, err := LoadDashboardConfig(dir)
-	if err != nil || cfg.HistoryLimits["fping"] != 3 || cfg.HistoryLimits["logparse"] != 7 {
-		t.Fatalf("unexpected limits %#v: %v", cfg.HistoryLimits, err)
 	}
 }
 

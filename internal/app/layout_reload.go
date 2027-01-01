@@ -210,7 +210,3 @@ func (c *layoutController) handler() http.Handler {
 		handler.ServeHTTP(w, r)
 	})
 }
-
-func layoutHandler(dashboard *web.Dashboard, reloader *layoutReloader) http.Handler {
-	return (&layoutController{dashboard: dashboard, reloader: reloader}).handler()
-}

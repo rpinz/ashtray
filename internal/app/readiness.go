@@ -171,13 +171,8 @@ func (t *readinessTracker) handler() http.Handler {
 	})
 }
 
-func configuredReceiverReadiness(zmqConnect map[string]bool, smokeSlave bool) map[string]string {
+func configuredReceiverReadiness(smokeSlave bool) map[string]string {
 	receivers := make(map[string]string)
-	for name, connected := range zmqConnect {
-		if connected {
-			receivers[name] = "ZeroMQ PUB send success does not confirm receiver delivery."
-		}
-	}
 	if smokeSlave {
 		receivers["smoke_slave"] = "Emit success confirms local spooling; receiver delivery may be queued for retry."
 	}

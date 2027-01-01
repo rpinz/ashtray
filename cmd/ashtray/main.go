@@ -72,7 +72,7 @@ func runWithReady(args []string, ready func()) (result error) {
 	for i := 0; i < len(args); i++ {
 		arg := args[i]
 		switch {
-		case (arg == "start" || arg == "stop" || arg == "restart" || arg == "serve") && command == "":
+		case (arg == "start" || arg == "stop" || arg == "restart") && command == "":
 			command = arg
 		case arg == "--no-fork" || arg == "-d":
 			foreground = true
@@ -246,7 +246,7 @@ func runWithReady(args []string, ready func()) (result error) {
 				receiverPeers = append(receiverPeers, args[i])
 			}
 		case arg == "--help" || arg == "-h":
-			fmt.Println("Go preview: ashtray [--home DIR] [--smokeping-config FILE] [--allow-legacy-dynamic-registration] [--allow-protocol2-http-sender|--allow-protocol2-http-receiver] [--dashboard-listen HOST:PORT] [--dashboard-auth-file FILE] [--dashboard-tls-cert FILE --dashboard-tls-key FILE] [--metrics-listen HOST:PORT] [--metrics-auth-file FILE] [--metrics-tls-cert FILE --metrics-tls-key FILE] [--filter PATTERN] [--master-url URL --slave-name NAME --shared-secret FILE [--auto-assign|--auto-config|--perl-bootstrap] | --receiver-listen ADDR [--receiver-tls-cert FILE --receiver-tls-key FILE] [--receiver-peer NAME=SECRET_FILE ...]] [--quiet|--verbose|--debug] [--version] start [--no-fork] | stop | restart | serve; ashtray --smokeping-config FILE --check")
+			fmt.Println("Go preview: ashtray [--home DIR] [--smokeping-config FILE] [--allow-legacy-dynamic-registration] [--allow-protocol2-http-sender|--allow-protocol2-http-receiver] [--dashboard-listen HOST:PORT] [--dashboard-auth-file FILE] [--dashboard-tls-cert FILE --dashboard-tls-key FILE] [--metrics-listen HOST:PORT] [--metrics-auth-file FILE] [--metrics-tls-cert FILE --metrics-tls-key FILE] [--filter PATTERN] [--master-url URL --slave-name NAME --shared-secret FILE [--auto-assign|--auto-config|--perl-bootstrap] | --receiver-listen ADDR [--receiver-tls-cert FILE --receiver-tls-key FILE] [--receiver-peer NAME=SECRET_FILE ...]] [--quiet|--verbose|--debug] [--version] start [--no-fork] | stop | restart; ashtray --smokeping-config FILE --check")
 			return nil
 		case arg == "--version":
 			fmt.Println("ashtray-go", version)
@@ -274,22 +274,22 @@ func runWithReady(args []string, ready func()) (result error) {
 		return errors.New("Perl sender export requires a native SmokePing receiver")
 	}
 	_, maintenanceSet := os.LookupEnv("ASHTRAY_MAINTENANCE_FILE")
-	if maintenanceSet && command != "stop" && (smokeConfig == "" || slaveMode || command == "serve") {
+	if maintenanceSet && command != "stop" && (smokeConfig == "" || slaveMode) {
 		return errors.New("maintenance requires standalone local native SmokePing probes")
 	}
 	_, incidentConfigSet := os.LookupEnv("ASHTRAY_INCIDENT_TRACE_CONFIG")
 	_, incidentVantageSet := os.LookupEnv("ASHTRAY_INCIDENT_TRACE_VANTAGE")
-	if (incidentConfigSet || incidentVantageSet) && (slaveMode || command == "serve") {
-		return errors.New("incident diagnostics require a local native dashboard, not sender or standalone dashboard mode")
+	if (incidentConfigSet || incidentVantageSet) && slaveMode {
+		return errors.New("incident diagnostics require a local native dashboard, not sender mode")
 	}
 	if _, statusSet := os.LookupEnv("ASHTRAY_PUBLIC_STATUS_CONFIG"); statusSet &&
-		command != "stop" && (smokeConfig == "" || slaveMode || command == "serve") {
-		return errors.New("public status requires a native dashboard, not sender or standalone dashboard mode")
+		command != "stop" && (smokeConfig == "" || slaveMode) {
+		return errors.New("public status requires a native dashboard, not sender mode")
 	}
 	var dashboardTLS *tls.Config
 	if dashboardTLSCert != "" || dashboardTLSKey != "" {
-		if check || slaveMode || (command != "start" && command != "restart" && command != "serve") {
-			return errors.New("--dashboard-tls-cert and --dashboard-tls-key require dashboard start, restart or serve")
+		if check || slaveMode || (command != "start" && command != "restart") {
+			return errors.New("--dashboard-tls-cert and --dashboard-tls-key require dashboard start or restart")
 		}
 		if dashboardTLSCert == "" || dashboardTLSKey == "" {
 			return errors.New("--dashboard-tls-cert and --dashboard-tls-key must be supplied together")
@@ -309,9 +309,9 @@ func runWithReady(args []string, ready func()) (result error) {
 		}
 	}
 	if dashboardAuthFile != "" {
-		if slaveMode || (!check && command != "start" && command != "restart" && command != "serve") ||
+		if slaveMode || (!check && command != "start" && command != "restart") ||
 			(check && !incidentConfigSet && !incidentVantageSet) {
-			return errors.New("--dashboard-auth-file requires dashboard start, restart or serve")
+			return errors.New("--dashboard-auth-file requires dashboard start or restart")
 		}
 		var err error
 		dashboardAuthFile, err = filepath.Abs(dashboardAuthFile)
@@ -439,12 +439,9 @@ func runWithReady(args []string, ready func()) (result error) {
 		receiverSenders = append(receiverSenders, app.SmokeMasterSender{Name: slaveName, SecretFile: sharedSecret})
 	}
 	if command == "" && !check {
-		return errors.New("a start, stop, restart or serve command is required")
+		return errors.New("a start, stop or restart command is required")
 	}
 	if smokeConfig != "" {
-		if command == "serve" {
-			return errors.New("--smokeping-config cannot be used with serve")
-		}
 		var err error
 		smokeConfig, err = filepath.Abs(smokeConfig)
 		if err != nil {
@@ -498,34 +495,6 @@ func runWithReady(args []string, ready func()) (result error) {
 				}
 			}
 		}()
-	}
-	if command == "serve" {
-		warnUnsupportedReload("standalone dashboard")
-		cfg, err := app.LoadDashboardConfig(home)
-		if err != nil {
-			return err
-		}
-		cfg.DashboardAuthFile = dashboardAuthFile
-		for _, warning := range cfg.Warnings {
-			fmt.Fprintln(diagnostics, "warning:", warning)
-		}
-		if !quiet || verbose || debug {
-			closeLogging, err := configureLogging(cfg.Logging)
-			if err != nil {
-				return err
-			}
-			defer func() { result = errors.Join(result, closeLogging()) }()
-		}
-		listener, err := net.Listen("tcp", cfg.Bind)
-		if err != nil {
-			return fmt.Errorf("listen %s: %w", cfg.Bind, err)
-		}
-		defer listener.Close()
-		if dashboardTLS != nil {
-			listener = tls.NewListener(listener, dashboardTLS)
-		}
-		fmt.Fprintln(diagnostics, "Go preview dashboard listening on", listener.Addr())
-		return app.RunDashboard(ctx, listener, cfg)
 	}
 	var cfg app.Config
 	var err error

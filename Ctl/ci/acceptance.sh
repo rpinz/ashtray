@@ -95,8 +95,8 @@ cleanup() {
   if [[ -n "$GO_IMAGE" ]] && command -v docker >/dev/null 2>&1; then
     docker image rm "$GO_IMAGE" >/dev/null 2>&1 || true
   fi
-  if [[ -n "$GO_VOLUME" && -d "$GO_VOLUME" ]]; then
-    rm -rf -- "$GO_VOLUME"
+  if [[ -n "$GO_VOLUME" ]]; then
+    docker volume rm "$GO_VOLUME" >/dev/null
   fi
   if [[ "$WORKSPACE_CREATED" == 1 && -n "$WORKSPACE" && -d "$WORKSPACE" ]]; then
     rm -rf -- "$WORKSPACE"
@@ -149,7 +149,6 @@ run_state_transfer_check() {
     "$source/ashtray-local-maintenance/ashtray-smokeping-alerts" \
     "$source/ashtray-sender-maintenance" "$source/ashtray-receiver-maintenance"
   printf 'rrd fixture\n' > "$source/data/example.rrd"
-  printf 'whisper fixture\n' > "$source/example.wsp"
   printf 'timestamp,raw\n' > "$source/rawlog.csv"
   printf 'journal fixture\n' > "$source/ashtray-smokeping-master-agent.journal"
   printf 'spool fixture\n' > "$source/ashtray-smokeping-slave.spool"
@@ -179,7 +178,7 @@ run_state_transfer_check() {
   (( checksum_mode % 100 == 0 )) || fail 'backup checksum is accessible to group or other users'
   ASHTRAY_STOPPED=1 "$ROOT/Ctl/maintenance/state-transfer.sh" \
     restore "$archive" "$destination"
-  [[ -f "$destination/data/example.rrd" && -f "$destination/example.wsp" &&
+  [[ -f "$destination/data/example.rrd" &&
     -f "$destination/rawlog.csv" && -f "$destination/ashtray-smokeping-master-agent.journal" &&
     -f "$destination/ashtray-smokeping-slave.spool" &&
     -f "$destination/ashtray-smokeping-alerts/state.json" && -L "$destination/latest.rrd" ]] ||
@@ -262,9 +261,9 @@ run_go_tests() {
 }
 
 run_go_container() {
-  local volume="$ROOT/.acceptance-container-data-${UID}-${BASHPID}"
   local config="$WORKSPACE/container-smokeping.conf"
-  local address ready container_uid rrd_host rrd_relative rrd_container_path image version
+  local address ready container_uid image version
+  local rrd_container_path=/ashtray/data/loopback.rrd
   local -a limits=()
 
   printf '\n== Go preview container ==\n'
@@ -285,6 +284,7 @@ process_timeout = 30
 probe = FPing
 host = 127.0.0.1
 EOF
+  chmod 0644 "$config"
   if [[ -n "${ASHTRAY_ACCEPTANCE_GO_IMAGE:-}" ]]; then
     [[ -n "${ASHTRAY_ACCEPTANCE_GO_VERSION:-}" ]] ||
       fail 'ASHTRAY_ACCEPTANCE_GO_VERSION is required with ASHTRAY_ACCEPTANCE_GO_IMAGE'
@@ -308,27 +308,15 @@ EOF
   container_uid=$(docker run --rm --pull=never --network none "${limits[@]}" --entrypoint /bin/sh "$image" -c 'id -u')
   [[ "$container_uid" == 1000 ]] || fail "preview container runs as UID $container_uid, expected 1000"
 
-  [[ ! -e "$volume" && ! -L "$volume" ]] || fail "container volume already exists: $volume"
-  GO_VOLUME="$volume"
-  mkdir -m 0711 -- "$volume"
-  chmod 0711 -- "$volume"
-  if [[ "$(stat -c %u -- "$volume")" != 1000 ]]; then
-    if [[ "$(id -u)" == 0 ]]; then
-      chown 1000:1000 "$volume"
-    elif command -v sudo >/dev/null 2>&1; then
-      sudo chown 1000:1000 "$volume" || fail 'cannot assign the preview volume to UID/GID 1000'
-    else
-      fail 'container acceptance requires permission to chown its data volume to UID/GID 1000'
-    fi
-  fi
-  docker run --rm --pull=never --network none "${limits[@]}" --mount "type=bind,src=$volume,dst=/ashtray/data" \
+  # Inspect private RRD files as the image user, not the runner's host UID.
+  GO_VOLUME=$(docker volume create)
+  docker run --rm --pull=never --network none "${limits[@]}" --mount "type=volume,src=$GO_VOLUME,dst=/ashtray/data" \
     --entrypoint /bin/sh "$image" \
     -c 'umask 077; test "$(id -u)" = 1000 && test -w /ashtray/data && touch /ashtray/data/.write-check'
-  [[ -f "$volume/.write-check" ]] || fail 'container could not persist its volume write'
 
   GO_CONTAINER="ashtray-go-accept-${BASHPID}"
   docker run -d --pull=never "${limits[@]}" --name "$GO_CONTAINER" -p 127.0.0.1::7021 \
-    --mount "type=bind,src=$volume,dst=/ashtray/data" \
+    --mount "type=volume,src=$GO_VOLUME,dst=/ashtray/data" \
     --mount "type=bind,src=$config,dst=/opt/ashtray/smokeping.conf,readonly" \
     --entrypoint /bin/sh "$image" -c \
     'umask 077; if [ ! -e /ashtray/ashtray-go.pid ]; then printf "1\n" > /ashtray/ashtray-go.pid; fi; exec ashtray --smokeping-config /opt/ashtray/smokeping.conf --filter "/loopback$" --dashboard-listen 0.0.0.0:7021 start --no-fork' >/dev/null
@@ -345,6 +333,8 @@ EOF
     docker logs "$GO_CONTAINER"
     fail 'Go preview dashboard did not become ready'
   fi
+  docker exec "$GO_CONTAINER" test -f /ashtray/data/.write-check ||
+    fail 'container could not persist its volume write'
   healthy=0
   for _ in $(seq 1 45); do
     if [[ "$(docker inspect "$GO_CONTAINER" --format '{{if .State.Health}}{{.State.Health.Status}}{{else}}none{{end}}')" == healthy ]]; then
@@ -356,16 +346,13 @@ EOF
   [[ "$healthy" == 1 ]] || fail 'Go preview Docker health check did not become healthy'
   local has_rrd=0
   for _ in $(seq 1 30); do
-    if find "$volume" -type f -name '*.rrd' -print -quit | grep -q .; then
+    if docker exec "$GO_CONTAINER" test -f "$rrd_container_path"; then
       has_rrd=1
       break
     fi
     sleep 1
   done
   [[ "$has_rrd" == 1 ]] || fail 'preview did not persist an RRD to the mounted volume'
-  rrd_host=$(find "$volume" -type f -name '*.rrd' -print -quit)
-  rrd_relative=${rrd_host#"$volume"/}
-  rrd_container_path="/ashtray/data/$rrd_relative"
   docker exec "$GO_CONTAINER" rrdtool lastupdate "$rrd_container_path" >/dev/null ||
     fail 'preview wrote an unreadable RRD to the mounted volume'
   docker stop --signal SIGKILL --time 0 "$GO_CONTAINER" >/dev/null
@@ -385,8 +372,6 @@ EOF
     docker port "$GO_CONTAINER" >&2
     fail 'Go preview did not recover after an unclean stop'
   fi
-  find "$volume" -type f -name '*.rrd' -print -quit | grep -q . ||
-    fail 'Go preview recovery lost its RRD data'
   docker exec "$GO_CONTAINER" rrdtool lastupdate "$rrd_container_path" >/dev/null ||
     fail 'Go preview recovery left its RRD unreadable'
   for _ in $(seq 1 5); do
@@ -546,23 +531,9 @@ preflight_oracles() {
 preflight_native() {
   local command_name
   preflight_oracles
-  for command_name in python3 dig curl ssh-keyscan; do
+  for command_name in dig curl ssh-keyscan; do
     need_command "$command_name"
   done
-  PYTHON=$(resolve_executable "${PYTHON:-python3}")
-  export PYTHON
-  PYZMQ_PYTHON=$(resolve_executable "${PYZMQ_PYTHON:-$PYTHON}")
-  PYWHISPER_PYTHON=$(resolve_executable "${PYWHISPER_PYTHON:-$PYTHON}")
-  PYPID_PYTHON=$(resolve_executable "${PYPID_PYTHON:-$PYTHON}")
-  PYRRD_PYTHON=$(resolve_executable "${PYRRD_PYTHON:-$PYTHON}")
-  export PYZMQ_PYTHON PYWHISPER_PYTHON PYPID_PYTHON PYRRD_PYTHON
-  "$PYZMQ_PYTHON" -c 'import zmq' >/dev/null 2>&1 || fail 'pyzmq is missing from PYZMQ_PYTHON'
-  "$PYWHISPER_PYTHON" -c 'import whisper' >/dev/null 2>&1 || fail 'whisper is missing from PYWHISPER_PYTHON'
-  "$PYPID_PYTHON" -c 'import pid' >/dev/null 2>&1 || fail 'pid is missing from PYPID_PYTHON'
-  "$PYRRD_PYTHON" -c 'import rrdtool' >/dev/null 2>&1 || fail 'rrdtool is missing from PYRRD_PYTHON'
-  if [[ -n "${RRDTOOL_LIB_DIR:-}" ]]; then
-    export RRDTOOL_LIB_DIR
-  fi
 }
 
 require_optional_tools() {
@@ -604,7 +575,6 @@ main() {
   if [[ "$RUN_CONTAINER" == 1 || "$RUN_GO_CONTAINER" == 1 ]]; then
     need_command docker
     need_command curl
-    need_command find
     need_command grep
     need_command seq
     docker info >/dev/null 2>&1 || fail 'Docker daemon is unavailable'

@@ -16,7 +16,6 @@ import (
 	"github.com/rpinz/ashtray/internal/smokeping"
 	"github.com/rpinz/ashtray/internal/timeseries"
 	"github.com/rpinz/ashtray/internal/web"
-	"github.com/rpinz/ashtray/internal/whisper"
 )
 
 func historyBounds(from string) (int64, int64, error) {
@@ -35,13 +34,22 @@ func historyBounds(from string) (int64, int64, error) {
 	return now - int64(duration/time.Second), now, nil
 }
 
+func hasAverageArchive(archives []string) bool {
+	for _, archive := range archives {
+		if strings.HasPrefix(strings.ToUpper(archive), "RRA:AVERAGE:") {
+			return true
+		}
+	}
+	return false
+}
+
 type remoteSmokeOutput struct {
 	filename, source, sender, location string
 	store                              *rrd.SmokeOutput
 	freshness                          *smokeping.SenderFreshness
 }
 
-func configureHistory(dashboard *web.Dashboard, cfg Config, whisperOutputs map[string]*whisper.Output, rrdOutputs map[string]*rrd.Output, smokeOutputs map[string]*rrd.SmokeOutput, remoteOutputs map[string]remoteSmokeOutput) {
+func configureHistory(dashboard *web.Dashboard, cfg Config, rrdOutputs map[string]*rrd.Output, smokeOutputs map[string]*rrd.SmokeOutput, remoteOutputs map[string]remoteSmokeOutput) {
 	types := make(map[string]string)
 	for _, probe := range cfg.Probes {
 		types[probe.Name] = "fping"
@@ -95,10 +103,9 @@ func configureHistory(dashboard *web.Dashboard, cfg Config, whisperOutputs map[s
 		types[probe.Name] = "command"
 	}
 	type historyOutput struct {
-		filename      string
-		emptyField    bool
-		endOfInterval bool
-		fetch         func(context.Context, string, string) (timeseries.Series, error)
+		filename   string
+		emptyField bool
+		fetch      func(context.Context, string, int64, int64) (timeseries.Series, error)
 	}
 	outputs := make(map[string]map[string]historyOutput)
 	fields := make(map[string]map[string]bool)
@@ -123,11 +130,7 @@ func configureHistory(dashboard *web.Dashboard, cfg Config, whisperOutputs map[s
 		fields[source][field] = true
 	}
 	registerSmoke := func(source string, scfg rrd.SmokeConfig, store *rrd.SmokeOutput) {
-		average := false
-		for _, archive := range scfg.Archives {
-			average = average || strings.HasPrefix(strings.ToUpper(archive), "RRA:AVERAGE:")
-		}
-		if !average {
+		if !hasAverageArchive(scfg.Archives) {
 			return
 		}
 		if _, duplicate := smokeHistory[source]; duplicate {
@@ -138,12 +141,7 @@ func configureHistory(dashboard *web.Dashboard, cfg Config, whisperOutputs map[s
 			smokeSources[source] = true
 		}
 		for _, field := range []string{"median", "loss"} {
-			field := field
-			register(source, field, historyOutput{filename: scfg.Filename, emptyField: true, endOfInterval: true, fetch: func(ctx context.Context, filename, from string) (timeseries.Series, error) {
-				start, end, err := historyBounds(from)
-				if err != nil {
-					return timeseries.Series{}, err
-				}
+			register(source, field, historyOutput{filename: scfg.Filename, emptyField: true, fetch: func(ctx context.Context, filename string, start, end int64) (timeseries.Series, error) {
 				return store.Get(ctx, filename, field, start, end)
 			}})
 		}
@@ -158,48 +156,14 @@ func configureHistory(dashboard *web.Dashboard, cfg Config, whisperOutputs map[s
 				registerSmoke(source, scfg, store)
 				continue
 			}
-			var output historyOutput
-			field := ""
-			if graphite, ok := cfg.Graphite[name]; ok {
-				output = historyOutput{filename: graphite.Filename, fetch: graphite.Get}
-				field = graphite.Field
-			} else if store, ok := whisperOutputs[name]; ok {
-				wcfg := cfg.Whisper[name]
-				field = wcfg.Field
-				output.filename = wcfg.Filename
-				output.fetch = func(ctx context.Context, filename, from string) (timeseries.Series, error) {
-					if err := ctx.Err(); err != nil {
-						return timeseries.Series{}, err
-					}
-					start, end, err := historyBounds(from)
-					if err != nil {
-						return timeseries.Series{}, err
-					}
-					return store.Get(filename, start, end)
-				}
-			} else if store, ok := rrdOutputs[name]; ok {
-				rcfg := cfg.RRD[name]
-				average := false
-				for _, archive := range rcfg.Archives {
-					average = average || strings.HasPrefix(strings.ToUpper(archive), "RRA:AVERAGE:")
-				}
-				if len(rcfg.DataSources) != 1 || !average {
-					continue
-				}
-				field = rcfg.Field
-				output.filename = rcfg.Filename
-				output.endOfInterval = true
-				output.fetch = func(ctx context.Context, filename, from string) (timeseries.Series, error) {
-					start, end, err := historyBounds(from)
-					if err != nil {
-						return timeseries.Series{}, err
-					}
-					return store.Get(ctx, filename, start, end)
-				}
-			} else {
+			store, ok := rrdOutputs[name]
+			if !ok {
 				continue
 			}
-			register(source, field, output)
+			rcfg := cfg.RRD[name]
+			if len(rcfg.DataSources) == 1 && hasAverageArchive(rcfg.Archives) {
+				register(source, rcfg.Field, historyOutput{filename: rcfg.Filename, fetch: store.Get})
+			}
 		}
 	}
 	for source := range cfg.SmokeTargets {
@@ -217,10 +181,7 @@ func configureHistory(dashboard *web.Dashboard, cfg Config, whisperOutputs map[s
 		source := output.source
 		target := cfg.SmokeTargets[source]
 		scfg := cfg.SmokeRRD["rrd_"+source]
-		average := false
-		for _, archive := range scfg.Archives {
-			average = average || strings.HasPrefix(strings.ToUpper(archive), "RRA:AVERAGE:")
-		}
+		average := hasAverageArchive(scfg.Archives)
 		if average {
 			smokeHistory[remoteSource] = smokeHistoryOutput{filename: output.filename, store: output.store, fixed: true}
 			smokeSources[remoteSource] = true
@@ -246,7 +207,7 @@ func configureHistory(dashboard *web.Dashboard, cfg Config, whisperOutputs map[s
 		nativeHosts[source] = target.Host
 	}
 	dashboard.ConfigureSmokeHistoryHosts(nativeHosts)
-	dashboard.ConfigureHistory(fields, func(ctx context.Context, source, host, field, from string, row map[string]any) (web.HistorySeries, error) {
+	dashboard.ConfigureHistory(fields, func(ctx context.Context, source, _, field, from string, row map[string]any) (web.HistorySeries, error) {
 		output := outputs[source][field]
 		filenameField := field
 		if output.emptyField {
@@ -256,15 +217,15 @@ func configureHistory(dashboard *web.Dashboard, cfg Config, whisperOutputs map[s
 		if err != nil {
 			return web.HistorySeries{}, err
 		}
-		series, err := output.fetch(ctx, filename, from)
+		start, end, err := historyBounds(from)
 		if err != nil {
 			return web.HistorySeries{}, err
 		}
-		offset := int64(0)
-		if output.endOfInterval {
-			offset = series.Step
+		series, err := output.fetch(ctx, filename, start, end)
+		if err != nil {
+			return web.HistorySeries{}, err
 		}
-		return web.HistorySeries{From: series.From, Until: series.Until, Step: series.Step, SampleOffset: offset, Values: series.Values}, nil
+		return web.HistorySeries{From: series.From, Until: series.Until, Step: series.Step, SampleOffset: series.Step, Values: series.Values}, nil
 	})
 	dashboard.ConfigureSmokeHistoryPresentation(cfg.SmokeDetailRanges, cfg.SmokeDetailWidth, cfg.SmokeDetailHeight)
 	dashboard.ConfigureSmokeDetailMaxRTT(cfg.SmokeDetailMaxRTT)

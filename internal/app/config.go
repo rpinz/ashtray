@@ -7,10 +7,8 @@ import (
 	"fmt"
 	"io"
 	"math"
-	"net"
 	"os"
 	"path/filepath"
-	"strconv"
 	"strings"
 	"time"
 
@@ -19,15 +17,12 @@ import (
 	commandprobe "github.com/rpinz/ashtray/internal/command"
 	"github.com/rpinz/ashtray/internal/extensions"
 	"github.com/rpinz/ashtray/internal/fping"
-	"github.com/rpinz/ashtray/internal/graphite"
 	intervalpkg "github.com/rpinz/ashtray/internal/interval"
 	"github.com/rpinz/ashtray/internal/logging"
 	"github.com/rpinz/ashtray/internal/logparse"
 	"github.com/rpinz/ashtray/internal/rrd"
 	"github.com/rpinz/ashtray/internal/smokeping"
 	"github.com/rpinz/ashtray/internal/web"
-	"github.com/rpinz/ashtray/internal/whisper"
-	"github.com/rpinz/ashtray/internal/zeromq"
 )
 
 // Config contains the subset of Ashtray configuration supported by the Go runtime.
@@ -45,8 +40,6 @@ type Config struct {
 	Layout                         *web.Layout
 	layoutReload                   *layoutReloader
 	Prometheus                     map[string]int
-	Graphite                       map[string]graphite.Output
-	ZeroMQ                         map[string]zeromq.Config
 	RRD                            map[string]rrd.Config
 	SmokeRRD                       map[string]rrd.SmokeConfig
 	SmokeAlerts                    map[string]smokeping.AlertOutputConfig
@@ -71,7 +64,6 @@ type Config struct {
 	SmokeHasSlaveAssignments       bool
 	SmokeSlaveSecrets              string
 	SmokeNativeSlaves              map[string]smokeping.NativeSlave
-	Whisper                        map[string]whisper.Config
 	ProbeOutputs                   map[string][]string
 	Probes                         []fping.Probe
 	SmokeDNSProbes                 []smokeping.DNSProbe
@@ -175,7 +167,7 @@ func LoadConfig(home string) (Config, error) {
 		}
 		return Config{}, fmt.Errorf("parse %s: multiple YAML documents are not supported", path)
 	}
-	cfg := Config{Limit: 500, HistoryLimits: make(map[string]int), Prometheus: make(map[string]int), Graphite: make(map[string]graphite.Output), ZeroMQ: make(map[string]zeromq.Config), RRD: make(map[string]rrd.Config), SmokeRRD: make(map[string]rrd.SmokeConfig), Whisper: make(map[string]whisper.Config), ProbeOutputs: make(map[string][]string), CustomOutputs: make(map[string]extensions.Instance)}
+	cfg := Config{Limit: 500, HistoryLimits: make(map[string]int), Prometheus: make(map[string]int), RRD: make(map[string]rrd.Config), SmokeRRD: make(map[string]rrd.SmokeConfig), ProbeOutputs: make(map[string][]string), CustomOutputs: make(map[string]extensions.Instance)}
 	cfg.reloadSource = append([]byte(nil), data...)
 	if len(raw.Logging) > 0 {
 		cfg.Logging, err = logging.Parse(raw.Logging)
@@ -339,13 +331,13 @@ func LoadConfig(home string) (Config, error) {
 				return Config{}, fmt.Errorf("probe %q: prometheus output requires fping data", name)
 			}
 			outputType, _ := plugin["type"].(string)
-			builtinOutput := outputType == "vodka" || outputType == "prometheus" || outputType == "graphite" || outputType == "zeromq" || outputType == "rrd" || outputType == "smokeping_rrd" || outputType == "whisper"
+			builtinOutput := isBuiltinOutput(outputType)
 			if !builtinOutput {
 				if _, err := extensions.Resolve(outputType, cfg.PluginPaths); err != nil {
 					return Config{}, fmt.Errorf("probe %q: unsupported output %q: %w", name, outputName, err)
 				}
 			}
-			if kind == "fping_mtr" && builtinOutput && outputType != "vodka" && outputType != "zeromq" {
+			if kind == "fping_mtr" && builtinOutput && outputType != "vodka" {
 				return Config{}, fmt.Errorf("probe %q: output %q does not support fping_mtr data", name, outputName)
 			}
 			if outputType == "smokeping_rrd" && kind != "fping" {
@@ -564,61 +556,8 @@ func LoadConfig(home string) (Config, error) {
 	for output := range usedOutputs {
 		vodka := plugins[output]
 		kind, _ := vodka["type"].(string)
-		if kind != "whisper" && kind != "rrd" && kind != "smokeping_rrd" && kind != "zeromq" && kind != "graphite" && kind != "prometheus" && kind != "vodka" {
+		if !isBuiltinOutput(kind) {
 			cfg.CustomOutputs[output] = extensions.Instance{Name: output, Type: kind, Config: vodka}
-			continue
-		}
-		if vodka["type"] == "whisper" {
-			filename, _ := vodka["filename"].(string)
-			field, _ := vodka["field"].(string)
-			if filename == "" || field == "" {
-				return Config{}, fmt.Errorf("whisper %q requires filename and field", output)
-			}
-			retention := []string{"3s:1d"}
-			if value, ok := vodka["retention"]; ok {
-				retention, err = stringList(value)
-				if err != nil {
-					return Config{}, fmt.Errorf("whisper %q retention: %w", output, err)
-				}
-			}
-			aggregation := "average"
-			if value, ok := vodka["aggregation_method"]; ok {
-				var valid bool
-				aggregation, valid = value.(string)
-				if !valid {
-					return Config{}, fmt.Errorf("whisper %q: invalid aggregation method", output)
-				}
-			}
-			factor := float64(0.5)
-			if value, ok := vodka["x_files_factor"]; ok {
-				switch value := value.(type) {
-				case int:
-					factor = float64(value)
-				case float64:
-					factor = value
-				default:
-					return Config{}, fmt.Errorf("whisper %q: invalid x_files_factor", output)
-				}
-			}
-			if math.IsNaN(factor) || math.IsInf(factor, 0) || factor < 0 || factor > 1 {
-				return Config{}, fmt.Errorf("whisper %q: invalid x_files_factor", output)
-			}
-			sparse := false
-			if value, ok := vodka["sparse"]; ok {
-				var valid bool
-				sparse, valid = value.(bool)
-				if !valid {
-					return Config{}, fmt.Errorf("whisper %q: invalid sparse setting", output)
-				}
-			}
-			cfg.Whisper[output] = whisper.Config{BaseDir: baseDir, Filename: filename, Field: field, Retention: retention, AggregationMethod: aggregation, XFilesFactor: float32(factor), Sparse: sparse}
-			for key := range vodka {
-				switch key {
-				case "name", "type", "filename", "field", "retention", "aggregation_method", "x_files_factor", "sparse":
-				default:
-					cfg.Warnings = append(cfg.Warnings, fmt.Sprintf("whisper %q option %q is not yet supported", output, key))
-				}
-			}
 			continue
 		}
 		if vodka["type"] == "smokeping_rrd" {
@@ -682,92 +621,6 @@ func LoadConfig(home string) (Config, error) {
 				case "name", "type", "filename", "field", "step", "data_sources", "archives", "command":
 				default:
 					cfg.Warnings = append(cfg.Warnings, fmt.Sprintf("rrd %q option %q is not yet supported", output, key))
-				}
-			}
-			continue
-		}
-		if vodka["type"] == "zeromq" {
-			var zcfg zeromq.Config
-			for key, dest := range map[string]*string{"bind": &zcfg.Bind, "connect": &zcfg.Connect} {
-				if value, ok := vodka[key]; ok {
-					text, valid := value.(string)
-					if !valid {
-						return Config{}, fmt.Errorf("zeromq %q: invalid %s", output, key)
-					}
-					*dest = text
-				}
-			}
-			if (zcfg.Bind == "") == (zcfg.Connect == "") {
-				return Config{}, fmt.Errorf("zeromq %q requires exactly one of bind or connect", output)
-			}
-			if zcfg.Connect != "" {
-				if err := zeromq.ValidateEndpoint(zcfg.Connect); err != nil {
-					return Config{}, fmt.Errorf("zeromq %q: %w", output, err)
-				}
-			}
-			for key := range vodka {
-				if key != "name" && key != "type" && key != "bind" && key != "connect" {
-					cfg.Warnings = append(cfg.Warnings, fmt.Sprintf("zeromq %q option %q is not yet supported", output, key))
-				}
-			}
-			cfg.ZeroMQ[output] = zcfg
-			continue
-		}
-		if vodka["type"] == "graphite" {
-			host := "127.0.0.1"
-			prefix := "ashtray"
-			proto := "http"
-			if value, ok := vodka["graphite_host"]; ok {
-				var valid bool
-				host, valid = value.(string)
-				if !valid || host == "" {
-					return Config{}, fmt.Errorf("graphite %q: invalid host", output)
-				}
-			}
-			if value, ok := vodka["prefix"]; ok {
-				var valid bool
-				prefix, valid = value.(string)
-				if !valid {
-					return Config{}, fmt.Errorf("graphite %q: invalid prefix", output)
-				}
-			}
-			if value, ok := vodka["proto"]; ok {
-				var valid bool
-				proto, valid = value.(string)
-				if !valid || (proto != "http" && proto != "https") {
-					return Config{}, fmt.Errorf("graphite %q: invalid proto", output)
-				}
-			}
-			port := 2003
-			if value, ok := vodka["port"]; ok {
-				var valid bool
-				port, valid = value.(int)
-				if !valid || port <= 0 || port > 65535 {
-					return Config{}, fmt.Errorf("graphite %q: invalid port", output)
-				}
-			}
-			filename, _ := vodka["filename"].(string)
-			field, _ := vodka["field"].(string)
-			if filename == "" || field == "" {
-				return Config{}, fmt.Errorf("graphite %q requires filename and field", output)
-			}
-			httpHost := host
-			if ip := net.ParseIP(host); ip != nil && ip.To4() == nil {
-				httpHost = "[" + host + "]"
-			}
-			if value, ok := vodka["http_port"]; ok {
-				port, valid := value.(int)
-				if !valid || port <= 0 || port > 65535 {
-					return Config{}, fmt.Errorf("graphite %q: invalid http_port", output)
-				}
-				httpHost = net.JoinHostPort(host, strconv.Itoa(port))
-			}
-			cfg.Graphite[output] = graphite.Output{Address: net.JoinHostPort(host, strconv.Itoa(port)), Prefix: prefix, Filename: filename, Field: field, HTTPURL: proto + "://" + httpHost}
-			for key := range vodka {
-				switch key {
-				case "name", "type", "graphite_host", "prefix", "filename", "field", "port", "proto", "http_port":
-				default:
-					cfg.Warnings = append(cfg.Warnings, fmt.Sprintf("graphite %q option %q is not yet supported", output, key))
 				}
 			}
 			continue
@@ -881,15 +734,20 @@ func LoadConfig(home string) (Config, error) {
 		}
 	}
 	for name, plugin := range plugins {
-		if !usedOutputs[name] && !probeTypesUsed(name, raw.Probes) {
-			switch plugin["type"] {
-			case "fping", "fping_mtr", "logparse", "command", "graphite", "prometheus", "zeromq", "whisper", "rrd", "smokeping_rrd", "vodka":
+		kind, _ := plugin["type"].(string)
+		if !usedOutputs[name] && !probeTypesUsed(name, raw.Probes) && !isBuiltinOutput(kind) {
+			switch kind {
+			case "fping", "fping_mtr", "logparse", "command":
 			default:
-				return Config{}, fmt.Errorf("unsupported plugin %q of type %q", name, plugin["type"])
+				return Config{}, fmt.Errorf("unsupported plugin %q of type %q", name, kind)
 			}
 		}
 	}
 	return cfg, nil
+}
+
+func isBuiltinOutput(kind string) bool {
+	return kind == "vodka" || kind == "prometheus" || kind == "rrd" || kind == "smokeping_rrd"
 }
 
 func probeTypesUsed(name string, probes []map[string]any) bool {

@@ -12,7 +12,7 @@ curl http://127.0.0.1:9099/metrics
 The example's data and probe paths must be adapted for the host, as described
 in the quick start. The listener also works with a Ashtray YAML dashboard and a
 native receiver. It is disabled unless `--metrics-listen HOST:PORT` is given.
-Sender-only and standalone `serve` modes are not supported. The listener
+Sender-only mode is not supported. The listener
 requires the dashboard and is independent of the dashboard listener.
 
 Use `--metrics-auth-file` and, outside a trusted local connection,

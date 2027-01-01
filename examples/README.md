@@ -10,9 +10,7 @@ to probe.
 - `go_plugin/`: Go probe and output plugin.
 - `standalone_dns/`, `custom_layout/`, `mtr/` and `geth/`: Ashtray-format
   configurations used by the Go dashboard and compatibility tests.
-- `graphite/`, `rrdtool/` and `whisper/`: Ashtray-format output configurations;
-  provide the matching service or writable data paths before starting.
-- `distributed_dns/` and `distributed_shared_graph/`: ZeroMQ and legacy web
-  configurations; see `docs/ashtray-compatibility.md` for supported settings.
+- `rrdtool/`: Ashtray YAML that writes average latency to one RRD per host.
+  Requires `rrdtool` and a writable data directory.
 
 See `docs/quickstart.md` and `docs/examples.md` for Go usage.

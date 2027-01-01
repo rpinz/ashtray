@@ -8,7 +8,7 @@ import (
 
 func TestProbeOutputRoutingUsesProbeDeclaration(t *testing.T) {
 	dir := t.TempDir()
-	input := "plugins:\n- name: unused\n  type: graphite\n  host: 127.0.0.1\nprobes:\n- name: latency\n  type: fping\n  output: []\n  groups:\n  - name: local\n    hosts: [localhost]\n"
+	input := "plugins:\n- name: unused\n  type: prometheus\n  port: 9099\nprobes:\n- name: latency\n  type: fping\n  output: []\n  groups:\n  - name: local\n    hosts: [localhost]\n"
 	if err := os.WriteFile(filepath.Join(dir, "config.yml"), []byte(input), 0600); err != nil {
 		t.Fatal(err)
 	}
@@ -26,7 +26,7 @@ func TestProbeOutputRoutingUsesProbeDeclaration(t *testing.T) {
 }
 
 func TestUnusedBuiltinOutputsAreNotInitialized(t *testing.T) {
-	for _, kind := range []string{"graphite", "prometheus", "zeromq", "whisper", "rrd", "smokeping_rrd", "vodka"} {
+	for _, kind := range []string{"prometheus", "rrd", "smokeping_rrd", "vodka"} {
 		t.Run(kind, func(t *testing.T) {
 			dir := t.TempDir()
 			input := "plugins:\n- name: unused\n  type: " + kind + "\nprobes:\n- name: latency\n  type: fping\n  output: []\n  groups:\n  - name: local\n    hosts: [localhost]\n"
@@ -37,7 +37,7 @@ func TestUnusedBuiltinOutputsAreNotInitialized(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if cfg.DashboardOutput != "" || len(cfg.Graphite)+len(cfg.Prometheus)+len(cfg.ZeroMQ)+len(cfg.Whisper)+len(cfg.RRD)+len(cfg.SmokeRRD)+len(cfg.CustomOutputs) != 0 {
+			if cfg.DashboardOutput != "" || len(cfg.Prometheus)+len(cfg.RRD)+len(cfg.SmokeRRD)+len(cfg.CustomOutputs) != 0 {
 				t.Fatalf("unused output was initialized/validated: %+v", cfg)
 			}
 		})

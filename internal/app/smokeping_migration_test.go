@@ -19,10 +19,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/rpinz/ashtray/internal/message"
 	"github.com/rpinz/ashtray/internal/rrd"
 	"github.com/rpinz/ashtray/internal/smokeping"
-	"github.com/rpinz/ashtray/internal/whisper"
 )
 
 func TestSmokePingStoppedStateMigration(t *testing.T) {
@@ -123,17 +121,8 @@ func TestSmokePingStoppedStateMigration(t *testing.T) {
 		}
 	}
 	submit(masterCfg, ts+2, values)
-	whisperCfg := whisper.Config{BaseDir: home, Filename: "{source}-{host}-{field}.wsp", Field: "avg", Retention: []string{"1s:1d"},
-		AggregationMethod: "average", XFilesFactor: .5}
-	whisperOutput, err := whisper.New(whisperCfg)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := whisperOutput.Emit(message.Message{Source: "ashtray", TS: float64(ts), Data: []map[string]any{{"host": "localhost", "avg": 12.5}}}); err != nil {
-		t.Fatal(err)
-	}
 	rawFile := rawCfg.Base + "." + time.Unix(ts+2, 0).Local().Format("2006-01-02") + ".csv"
-	files := []string{rrdCfg.Filename, remoteCfg.Filename, rawFile, alertCfg.StateFile, masterCfg.JournalFile, filepath.Join(home, "ashtray-localhost-avg.wsp")}
+	files := []string{rrdCfg.Filename, remoteCfg.Filename, rawFile, alertCfg.StateFile, masterCfg.JournalFile}
 	snapshots := make(map[string][]byte)
 	for _, file := range files {
 		data, err := os.ReadFile(file)
@@ -178,17 +167,6 @@ func TestSmokePingStoppedStateMigration(t *testing.T) {
 			if !same(value, got.Pings[rank]) {
 				t.Fatalf("restored interval %d rank %d changed", i, rank)
 			}
-		}
-	}
-	if series, err := whisperOutput.Get(filepath.Join(home, "ashtray-localhost-avg.wsp"), ts-1, ts+2); err != nil {
-		t.Fatal(err)
-	} else {
-		found := false
-		for _, value := range series.Values {
-			found = found || value == 12.5
-		}
-		if !found {
-			t.Fatal("restored Whisper data is unreadable")
 		}
 	}
 	alert, err = smokeping.NewAlertOutput(context.Background(), alertCfg)

@@ -13,7 +13,7 @@ variable `ASHTRAY_TIMING_DIAGNOSTICS_CONFIG` to the absolute path of a
 non-symlink regular JSON file owned by the service user, with no group or
 other permissions (mode `0600`). Startup fails if the file or authenticated
 dashboard is unavailable. Restart to apply changes. This option is supported
-by the foreground Go runtime, not the standalone distributed dashboard.
+by the foreground Go runtime.
 
 Example file:
 

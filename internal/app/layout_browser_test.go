@@ -55,7 +55,7 @@ func TestBrowserLayoutRefresh(t *testing.T) {
 	}}); err != nil {
 		t.Fatal(err)
 	}
-	handler := layoutHandler(dashboard, newLayoutReloader(apps))
+	handler := (&layoutController{dashboard: dashboard, reloader: newLayoutReloader(apps)}).handler()
 	var once sync.Once
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/fragments/targets" {

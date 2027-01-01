@@ -120,8 +120,8 @@ func TestGenericHistoryAxisSampleOffsetsAndEmpty(t *testing.T) {
 		first, last string
 		status      int
 	}{
-		{"whisper", HistorySeries{From: 100, Until: 130, Step: 10, Values: []float64{1, math.NaN(), 3}}, "1970-01-01T00:01:40Z", "1970-01-01T00:02:00Z", 200},
-		{"rrd", HistorySeries{From: 100, Until: 130, Step: 10, SampleOffset: 10, Values: []float64{1, math.NaN(), 3}}, "1970-01-01T00:01:50Z", "1970-01-01T00:02:10Z", 200},
+		{"interval-start", HistorySeries{From: 100, Until: 130, Step: 10, Values: []float64{1, math.NaN(), 3}}, "1970-01-01T00:01:40Z", "1970-01-01T00:02:00Z", 200},
+		{"interval-end", HistorySeries{From: 100, Until: 130, Step: 10, SampleOffset: 10, Values: []float64{1, math.NaN(), 3}}, "1970-01-01T00:01:50Z", "1970-01-01T00:02:10Z", 200},
 		{"one", HistorySeries{From: 100, Until: 110, Step: 10, Values: []float64{1}}, "1970-01-01T00:01:40Z", "", 200},
 		{"empty", HistorySeries{From: 100, Until: 110, Step: 10}, "", "", 200},
 		{"overflow", HistorySeries{From: math.MaxInt64 - 1, Until: math.MaxInt64, Step: 10, SampleOffset: 10, Values: []float64{1}}, "", "", 502},
@@ -145,7 +145,7 @@ func TestGenericHistoryAxisSampleOffsetsAndEmpty(t *testing.T) {
 			if tc.name == "empty" && (!strings.Contains(body, "Time unavailable") || !strings.Contains(body, `title="—"`)) {
 				t.Fatalf("empty graph fabricated labels: %s", body)
 			}
-			if (tc.name == "rrd" || tc.name == "whisper") && strings.Count(body, "<polyline") != 2 {
+			if (tc.name == "interval-start" || tc.name == "interval-end") && strings.Count(body, "<polyline") != 2 {
 				t.Fatalf("missing-value gap lost: %s", body)
 			}
 			if tc.name == "one" && strings.Count(body, `class="history-time-tick`) != 1 {
