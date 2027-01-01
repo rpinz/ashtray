@@ -108,6 +108,12 @@ run_native_oracles() {
   need_file "$ROOT/tests/native-oracles.sh"
   [[ -x "$ROOT/tests/native-oracles.sh" ]] ||
     fail 'native oracle runner is not executable'
+  # Tests invoke perl by name. Expose only the override, not a sibling /usr/bin/go.
+  if [[ "$PERL" != "$(command -v perl)" ]]; then
+    mkdir "$WORKSPACE/bin"
+    ln -s -- "$PERL" "$WORKSPACE/bin/perl"
+    export PATH="$WORKSPACE/bin:$PATH"
+  fi
   printf '\n== Required Perl/native oracles ==\n'
   if "$ROOT/tests/native-oracles.sh" > "$logfile" 2>&1; then
     grep -E '^(Perl=|RRDtool |/[^ ]*/fping:)' "$logfile" || true
@@ -474,8 +480,6 @@ preflight_oracles() {
   PERL=${PERL:-perl}
   PERL=$(resolve_executable "$PERL")
   PERLRRD_PERL=$(resolve_executable "${PERLRRD_PERL:-$PERL}")
-  PATH="$(dirname -- "$PERL"):$PATH"
-  export PATH
   if [[ -n "${RRDS_PERL_LIB:-}" ]]; then
     [[ -d "$RRDS_PERL_LIB" ]] || fail "invalid RRDS_PERL_LIB: $RRDS_PERL_LIB"
     export PERL5LIB="$RRDS_PERL_LIB${PERL5LIB:+:$PERL5LIB}"
